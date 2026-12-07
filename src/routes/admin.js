@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import express from "express";
 import session from "express-session";
@@ -7,10 +7,8 @@ import rateLimit from "express-rate-limit";
 import bcrypt from "bcrypt";
 
 const ROOT = process.cwd();
-const [LOGIN_VIEW, ORDERS_VIEW] = await Promise.all([
-  readFile(path.join(ROOT, "vues", "admin", "connexion.html"), "utf8"),
-  readFile(path.join(ROOT, "vues", "admin", "commandes.html"), "utf8")
-]);
+const LOGIN_VIEW = readFileSync(path.join(ROOT, "vues", "admin", "connexion.html"), "utf8");
+const ORDERS_VIEW = readFileSync(path.join(ROOT, "vues", "admin", "commandes.html"), "utf8");
 const STATUSES = ["EN_ATTENTE", "SUCCES", "ECHEC", "EXPIRE"];
 const STATUS_LABELS = {
   EN_ATTENTE: "En attente",

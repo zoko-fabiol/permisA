@@ -20,7 +20,7 @@ window.CONFIG = {
   /* --- Vendeur -------------------------------------------------------- */
   vendeur: {
     nom: "Votre nom ou marque",        // À REMPLACER
-    whatsapp: "2376XXXXXXXX"           // À REMPLACER : 237 + numéro, sans espace ni +
+    whatsapp: "237694116078"
   },
 
   /* --- Paiement ------------------------------------------------------- */

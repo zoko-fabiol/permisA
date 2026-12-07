@@ -29,7 +29,8 @@ commandes.
    `URL_SITE`, `FIREBASE_PROJECT_ID=livre-permis-a`,
    `FIREBASE_SERVICE_ACCOUNT_JSON` (JSON du compte de service), `PRIX_FCFA`,
    `SASPAY_URL_BASE`, `SASPAY_CLE_SECRETE`, `SASPAY_SECRET_WEBHOOK`,
-   `ADMIN_MOT_DE_PASSE_HASH`, `SESSION_SECRET` et `VENDEUR_WHATSAPP`.
+   `ADMIN_MOT_DE_PASSE_HASH`, `SESSION_SECRET` et
+   `VENDEUR_WHATSAPP=237694116078`.
    Node 22 est fixé par `.nvmrc` et `netlify.toml`; définir aussi
    `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` dans Netlify pour le runtime des fonctions.
 6. Commencer avec `https://sandbox-api.saspay.me/api/v1` et une clé `sk_test_`.
@@ -96,7 +97,8 @@ Configurer au minimum :
   l’origine HTTPS du domaine.
 - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` avec les valeurs
   fournies par hPanel.
-- `PRIX_FCFA`, `LIVRE_PDF_CHEMIN`, `DOSSIER_TMP`, `VENDEUR_WHATSAPP`.
+- `PRIX_FCFA`, `LIVRE_PDF_CHEMIN`, `DOSSIER_TMP` et
+  `VENDEUR_WHATSAPP=237694116078`.
 - `ADMIN_MOT_DE_PASSE_HASH`, généré avec `npm run hash:password`, et un
   `SESSION_SECRET` aléatoire d’au moins 32 caractères.
 - Ne pas activer le mode démo sur le site. Pour les essais, configurer SasPay

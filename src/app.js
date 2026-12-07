@@ -1,13 +1,12 @@
 import express from "express";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createConfigRouter } from "./routes/config.js";
 import { createPaymentRouter } from "./routes/paiement.js";
 import { createSasPayWebhookRouter } from "./routes/saspay-webhook.js";
 import { createDownloadRouter } from "./routes/telechargement.js";
 import { createAdminRouter } from "./routes/admin.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, "public");
 
 export function createApp({
