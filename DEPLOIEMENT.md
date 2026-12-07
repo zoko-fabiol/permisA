@@ -54,7 +54,9 @@ le `apiKey` client n’est ni une clé SasPay ni un secret Firestore.
 
 Le paquet natif utilise sa variante avec sources et Netlify est configuré pour
 la compiler directement, sans tenter de télécharger le binaire précompilé.
-Le build Linux nécessite un compilateur C/C++, `make` et Perl. Le PDF source,
+Après compilation, la préparation Netlify retire les sources C++ inutiles au
+runtime avant d’empaqueter la fonction. Le build Linux nécessite un compilateur
+C/C++, `make` et Perl. Le PDF source,
 ignoré par Git, doit être présent lors d’un déploiement via Netlify CLI pour
 être joint au paquet privé de la fonction.
 

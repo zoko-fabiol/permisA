@@ -10,6 +10,7 @@
     "start": "node server.js",
     "test": "node --test",
     "test:pdf": "node scripts/test-pdf.js",
+    "netlify:prepare": "node scripts/prepare-netlify.js",
     "hash:password": "node scripts/hash-mot-de-passe.js"
   },
   "dependencies": {

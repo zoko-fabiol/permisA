@@ -1,4 +1,5 @@
 [build]
+  command = "npm run netlify:prepare"
   publish = "public"
   functions = "netlify/functions"
 
