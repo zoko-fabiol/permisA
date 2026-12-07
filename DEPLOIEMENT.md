@@ -51,11 +51,11 @@ La configuration Web Firebase fournie (apiKey, authDomain, appId) n’est pas le
 compte de service. L’API utilise le projet Firebase uniquement côté serveur;
 le `apiKey` client n’est ni une clé SasPay ni un secret Firestore.
 
-Le paquet natif utilise sa variante avec sources et compile localement si le
-téléchargement du binaire précompilé échoue. Le build Linux nécessite un
-compilateur C/C++, `make` et Perl. Le PDF source, ignoré par Git, doit être
-présent lors d’un déploiement via Netlify CLI pour être joint au paquet privé
-de la fonction.
+Le paquet natif utilise sa variante avec sources et Netlify est configuré pour
+la compiler directement, sans tenter de télécharger le binaire précompilé.
+Le build Linux nécessite un compilateur C/C++, `make` et Perl. Le PDF source,
+ignoré par Git, doit être présent lors d’un déploiement via Netlify CLI pour
+être joint au paquet privé de la fonction.
 
 **Limite de vérification :** le build hébergé et les limites runtime Netlify
 doivent être testés sur le site lié avant tout paiement réel.
