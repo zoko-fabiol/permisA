@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commandes — Administration</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Commandes</h1>
+      <form method="post" action="/admin/deconnexion">
+        <input type="hidden" name="_csrf" value="{{CSRF}}">
+        <button type="submit">Se déconnecter</button>
+      </form>
+    </header>
+    <section aria-label="Résumé des ventes">
+      <p>Ventes confirmées : <strong>{{VENTES}}</strong></p>
+      <p>Total encaissé : <strong>{{TOTAL}}</strong> FCFA</p>
+    </section>
+    <section aria-label="Filtres">
+      <form method="get" action="/admin">
+        <label for="statut">Statut</label>
+        <select id="statut" name="status">{{OPTIONS_STATUT}}</select>
+        <label for="from">Du</label>
+        <input id="from" type="date" name="from" value="{{DATE_DEBUT}}">
+        <label for="to">Au</label>
+        <input id="to" type="date" name="to" value="{{DATE_FIN}}">
+        <label for="search">Début de référence ou téléphone</label>
+        <input id="search" name="search" maxlength="100" value="{{RECHERCHE}}">
+        <button type="submit">Filtrer</button>
+      </form>
+    </section>
+    {{AVIS}}
+    <table>
+      <thead>
+        <tr><th>Référence</th><th>Date</th><th>Client</th><th>Téléphone</th><th>Opérateur</th><th>Montant</th><th>Statut</th><th>Téléchargements</th><th>Action</th></tr>
+      </thead>
+      <tbody>{{LIGNES}}</tbody>
+    </table>
+  </main>
+</body>
+</html>

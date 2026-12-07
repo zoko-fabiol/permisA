@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration — Permis A moto</title>
+</head>
+<body>
+  <main>
+    <h1>Administration</h1>
+    <p>Connectez-vous pour consulter les commandes.</p>
+    {{ERREUR}}
+    <form method="post" action="/admin/connexion">
+      <input type="hidden" name="_csrf" value="{{CSRF}}">
+      <label for="mot-de-passe">Mot de passe</label>
+      <input id="mot-de-passe" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      <button type="submit">Se connecter</button>
+    </form>
+  </main>
+</body>
+</html>

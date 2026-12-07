@@ -1,0 +1,129 @@
+import { Router } from "express";
+import { z } from "zod";
+import { limiteParIp, limiteParTelephone } from "../middlewares/limite-requetes.js";
+
+const commandeSchema = z.object({
+  nom: z.string().trim().min(2, "Indiquez votre nom.").max(60, "Le nom est trop long."),
+  telephone: z.string().regex(/^6\d{8}$/, "Le numéro doit contenir 9 chiffres et commencer par 6."),
+  operateur: z.enum(["mtn", "orange"]),
+  email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
+  requestId: z.string().uuid().optional()
+});
+
+const referenceSchema = z.string().regex(/^PMA-\d{6}-[A-Z0-9]{5}$/);
+
+function downloadUrl(config, token) {
+  return new URL(`/telecharger?t=${encodeURIComponent(token)}`, config.siteUrl).toString();
+}
+
+export function createPaymentRouter({ config, commandes, saspay = null, rateLimiters = null }) {
+  const router = Router();
+  const limitByIp = rateLimiters?.byIp || limiteParIp;
+  const limitByTelephone = rateLimiters?.byTelephone || limiteParTelephone;
+
+  router.post("/initier", limitByIp, (request, response, next) => {
+    const parsed = commandeSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return response.status(400).json({
+        message: parsed.error.issues[0]?.message || "Les informations du paiement sont invalides."
+      });
+    }
+    request.commandeValidee = parsed.data;
+    return next();
+  }, limitByTelephone, async (request, response, next) => {
+    if (config.paymentMode === "saspay" && !saspay) {
+      return response.status(503).json({ message: "Le service SasPay n’est pas configuré." });
+    }
+    if (config.paymentMode === "saspay" &&
+        (!request.commandeValidee.email ||
+         request.commandeValidee.nom.trim().split(/\s+/).length < 2)) {
+      return response.status(400).json({
+        message: "Pour un paiement SasPay, indiquez un nom et prénom ainsi qu’une adresse e-mail valide."
+      });
+    }
+
+    try {
+      const order = await commandes.creer({
+        ...request.commandeValidee,
+        ip: request.ip,
+        userAgent: request.get("user-agent") || ""
+      });
+      if (config.paymentMode === "saspay") {
+        if (order.statut !== "EN_ATTENTE") {
+          const current = await commandes.obtenir(order.reference);
+          const result = {
+            reference: current.reference,
+            statut: current.statut,
+            message: current.statut === "SUCCES" ? "Paiement confirmé." : "Cette demande de paiement est terminée."
+          };
+          if (current.statut === "SUCCES" && current.jeton_telechargement) {
+            result.lienTelechargement = downloadUrl(config, current.jeton_telechargement);
+          }
+          return response.status(200).json(result);
+        }
+        try {
+          const payment = await saspay.initiatePayment({
+            order: request.commandeValidee,
+            requestId: order.requestId,
+            amount: config.price
+          });
+          const saved = await commandes.enregistrerPaiementSasPay(order.reference, order.requestId, payment);
+          if (!saved) throw new Error("Impossible d’enregistrer la transaction SasPay.");
+          return response.status(200).json({
+            ...order,
+            statut: "EN_ATTENTE",
+            checkout_url: payment.checkout_url,
+            message: "Demande de paiement envoyée. Validez-la sur votre téléphone."
+          });
+        } catch (error) {
+          console.error("Initialisation SasPay impossible :", error);
+          return response.status(502).json({
+            reference: order.reference,
+            message: "La demande de paiement n’a pas pu être confirmée. Ne relancez pas un nouveau paiement; vérifiez à nouveau le statut."
+          });
+        }
+      }
+      return response.status(200).json({
+        ...order,
+        message: "Paiement de démonstration initié. Aucun argent ne sera débité."
+      });
+    } catch (error) {
+      if (error.code === "IDEMPOTENCY_CONFLICT") {
+        return response.status(409).json({ message: error.message });
+      }
+      return next(error);
+    }
+  });
+
+  router.get("/statut", async (request, response, next) => {
+    const parsedReference = referenceSchema.safeParse(request.query.reference);
+    if (!parsedReference.success) {
+      return response.status(400).json({ message: "Référence de commande invalide." });
+    }
+
+    try {
+      const order = await commandes.obtenir(parsedReference.data);
+      if (!order) return response.status(404).json({ message: "Commande introuvable." });
+
+      const result = {
+        reference: order.reference,
+        statut: order.statut,
+        message: order.statut === "EN_ATTENTE"
+          ? "En attente de validation."
+          : order.statut === "SUCCES"
+            ? "Paiement confirmé."
+            : order.statut === "EXPIRE"
+              ? "La demande de paiement a expiré."
+              : "Le paiement a été refusé."
+      };
+      if (order.statut === "SUCCES" && order.jeton_telechargement) {
+        result.lienTelechargement = downloadUrl(config, order.jeton_telechargement);
+      }
+      return response.set("Cache-Control", "no-store").json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  return router;
+}

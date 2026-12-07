@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+!.env.exemple
+!.env.netlify.exemple
+node_modules/
+*.pdf
+prive/
+tmp/
+logs/
+node_modules/
