@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import { test } from "node:test";
 import serverless from "serverless-http";
-import { normalizedEvent } from "./api.js";
+import { normalizedEvent } from "../netlify/functions/api.mjs";
 
 test("retire le préfixe de fonction Netlify et conserve les paramètres d’URL", () => {
   const event = normalizedEvent({
