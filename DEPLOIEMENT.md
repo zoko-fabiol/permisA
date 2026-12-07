@@ -30,7 +30,8 @@ commandes.
    `FIREBASE_SERVICE_ACCOUNT_JSON` (JSON du compte de service), `PRIX_FCFA`,
    `SASPAY_URL_BASE`, `SASPAY_CLE_SECRETE`, `SASPAY_SECRET_WEBHOOK`,
    `ADMIN_MOT_DE_PASSE_HASH`, `SESSION_SECRET` et `VENDEUR_WHATSAPP`.
-   `NODE_VERSION=22` et `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` sélectionnent Node 22.
+   Node 22 est fixé par `.nvmrc` et `netlify.toml`; définir aussi
+   `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` dans Netlify pour le runtime des fonctions.
 6. Commencer avec `https://sandbox-api.saspay.me/api/v1` et une clé `sk_test_`.
    Configurer dans SasPay le webhook
    `https://votre-site.netlify.app/api/webhooks/saspay` et copier son secret
@@ -50,9 +51,14 @@ La configuration Web Firebase fournie (apiKey, authDomain, appId) n’est pas le
 compte de service. L’API utilise le projet Firebase uniquement côté serveur;
 le `apiKey` client n’est ni une clé SasPay ni un secret Firestore.
 
-**Limite de vérification :** le code exige `@muhammara/native` sous Linux Node 22
-et joint le PDF au paquet de fonction. Le build hébergé et les limites runtime
-Netlify doivent être testés sur le site lié avant tout paiement réel.
+Le paquet natif utilise sa variante avec sources et compile localement si le
+téléchargement du binaire précompilé échoue. Le build Linux nécessite un
+compilateur C/C++, `make` et Perl. Le PDF source, ignoré par Git, doit être
+présent lors d’un déploiement via Netlify CLI pour être joint au paquet privé
+de la fonction.
+
+**Limite de vérification :** le build hébergé et les limites runtime Netlify
+doivent être testés sur le site lié avant tout paiement réel.
 
 ## Option alternative : Hostinger avec MySQL
 
