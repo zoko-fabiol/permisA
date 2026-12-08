@@ -93,7 +93,7 @@ export function loadNetlifyConfig(env = process.env) {
     saspay: Object.freeze({
       baseUrl: `${apiUrl.origin}${apiUrl.pathname}`.replace(/\/$/, ""),
       secretKey: required(env, "SASPAY_CLE_SECRETE"),
-      webhookSecret: required(env, "SASPAY_SECRET_WEBHOOK")
+      webhookSecret: env.SASPAY_SECRET_WEBHOOK?.trim() || null
     })
   });
 }

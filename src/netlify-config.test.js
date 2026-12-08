@@ -33,6 +33,15 @@ test("charge la configuration Netlify serveur sans activer de mode démo", () =>
   assert.equal(config.saspay.baseUrl, "https://sandbox-api.saspay.me/api/v1");
 });
 
+test("charge la configuration sans secret webhook pour le suivi du statut", () => {
+  const env = environment();
+  delete env.SASPAY_SECRET_WEBHOOK;
+
+  const config = loadNetlifyConfig(env);
+
+  assert.equal(config.saspay.webhookSecret, null);
+});
+
 test("refuse les identifiants Firebase incomplets et les paramètres non sécurisés", () => {
   assert.throws(
     () => loadNetlifyConfig(environment({ FIREBASE_SERVICE_ACCOUNT_JSON: "not-json" })),

@@ -39,7 +39,7 @@ function requireUrl(value, name, allowLocalHttp = false) {
 export function loadConfig(env = process.env) {
   const missing = REQUIRED_ALWAYS.filter(name => !env[name]?.trim());
   if (env.PAIEMENT_MODE === "saspay") {
-    for (const name of ["SASPAY_URL_BASE", "SASPAY_CLE_SECRETE", "SASPAY_SECRET_WEBHOOK"]) {
+    for (const name of ["SASPAY_URL_BASE", "SASPAY_CLE_SECRETE"]) {
       if (!env[name]?.trim()) missing.push(name);
     }
   }
@@ -104,7 +104,7 @@ export function loadConfig(env = process.env) {
     config.saspay = {
       baseUrl: `${apiUrl.origin}${apiUrl.pathname}`.replace(/\/$/, ""),
       secretKey: requireValue(env, "SASPAY_CLE_SECRETE"),
-      webhookSecret: requireValue(env, "SASPAY_SECRET_WEBHOOK")
+      webhookSecret: env.SASPAY_SECRET_WEBHOOK?.trim() || null
     };
   }
 

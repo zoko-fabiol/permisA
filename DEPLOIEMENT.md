@@ -28,18 +28,22 @@ commandes.
    [`.env.netlify.exemple`](./.env.netlify.exemple). À renseigner :
    `URL_SITE`, `FIREBASE_PROJECT_ID=livre-permis-a`,
    `FIREBASE_SERVICE_ACCOUNT_JSON` (JSON du compte de service), `PRIX_FCFA`,
-   `SASPAY_URL_BASE`, `SASPAY_CLE_SECRETE`, `SASPAY_SECRET_WEBHOOK`,
-   `ADMIN_MOT_DE_PASSE_HASH`, `SESSION_SECRET` et
+   `SASPAY_URL_BASE`, `SASPAY_CLE_SECRETE`, `ADMIN_MOT_DE_PASSE_HASH`,
+   `SESSION_SECRET` et
    `VENDEUR_WHATSAPP=237694116078`.
+   `SASPAY_SECRET_WEBHOOK` est facultatif : laissez-le vide pour fonctionner
+   sans webhook.
    Node 22 est fixé par `.nvmrc` et `netlify.toml`; définir aussi
    `AWS_LAMBDA_JS_RUNTIME=nodejs22.x` dans Netlify pour le runtime des fonctions.
 6. Commencer avec `https://sandbox-api.saspay.me/api/v1` et une clé `sk_test_`.
-   Configurer dans SasPay le webhook
-   `https://votre-site.netlify.app/api/webhooks/saspay` et copier son secret
-   signé dans `SASPAY_SECRET_WEBHOOK`.
+   Sans webhook, le retour du client lance la vérification du statut directement
+   auprès de SasPay. Si vous choisissez d’activer les webhooks, configurez
+   `https://votre-site.netlify.app/api/webhooks/saspay` dans SasPay et copiez
+   son secret signé dans `SASPAY_SECRET_WEBHOOK`.
 7. Tester l’intégralité du parcours sandbox : MTN/Orange, redirection checkout
-   si fournie, retour navigateur, webhooks, idempotence, statut/ montant/devise,
-   administration et téléchargement protégé du PDF.
+   si fournie, retour navigateur, vérification du statut, idempotence,
+   montant/devise, administration et téléchargement protégé du PDF. Sans
+   webhook, le statut est vérifié lorsque le client revient sur le site.
 8. Ne configurer l’URL live et les nouveaux secrets live qu’après validation.
    Révoquer la clé live qui a été partagée dans la conversation; ne jamais
    envoyer une clé par chat ni la mettre dans le code.
@@ -107,14 +111,16 @@ Configurer au minimum :
   avec les identifiants sandbox ci-dessous. Le fichier `.env.exemple` ne
   contient aucune vraie clé.
 
-Les variables `SASPAY_*` sont nécessaires seulement avec
+Les variables `SASPAY_URL_BASE` et `SASPAY_CLE_SECRETE` sont nécessaires avec
 `PAIEMENT_MODE=saspay` :
 
 - `SASPAY_URL_BASE=https://sandbox-api.saspay.me/api/v1` pour la sandbox.
 - `SASPAY_CLE_SECRETE` : clé secrète sandbox. SasPay l’utilise comme Bearer;
   elle n’est jamais transmise au navigateur.
-- `SASPAY_SECRET_WEBHOOK` : secret de signature configuré lors de la création ou
-  rotation du webhook dans le tableau de bord SasPay.
+- `SASPAY_SECRET_WEBHOOK` (facultatif) : secret de signature configuré lors de
+  la création ou rotation du webhook dans le tableau de bord SasPay. Sans cette
+  variable, le serveur n’expose pas la route webhook et vérifie le paiement
+  auprès de SasPay lorsque le client revient consulter sa commande.
 
 La documentation SasPay n’exige pas de clé publique pour ces appels serveur.
 Ne pas réutiliser une clé live précédemment partagée dans la conversation :
@@ -123,24 +129,25 @@ la révoquer et la renouveler dans SasPay avant toute configuration en direct.
 ## 3. Essais SasPay sandbox
 
 1. Utiliser uniquement des identifiants `sk_test_...` et l’URL sandbox.
-2. Dans SasPay, configurer l’URL de webhook
-   `https://votre-domaine/api/webhooks/saspay` et s’abonner au minimum à
+2. Pour tester sans webhook, ne configurez pas d’URL webhook dans SasPay.
+   Pour activer les webhooks, configurez
+   `https://votre-domaine/api/webhooks/saspay` et abonnez-vous au minimum à
    `transaction.success` et `transaction.failed`.
-3. Copier immédiatement le secret de signature affiché par SasPay dans
-   `SASPAY_SECRET_WEBHOOK`. Vérifier que le secret du tableau de bord et celui
-   de hPanel correspondent.
+3. Si les webhooks sont activés, copiez le secret de signature affiché par
+   SasPay dans `SASPAY_SECRET_WEBHOOK` et vérifiez qu’il correspond.
 4. Passer `PAIEMENT_MODE=saspay`, redéployer, puis effectuer un paiement sandbox
    MTN et Orange avec des coordonnées de test SasPay.
 5. Vérifier la notification SoftPay ou la redirection `checkout_url`, le retour
-   navigateur vers la commande, le webhook, le statut vérifié côté serveur, le
-   montant XAF, la devise `XAF` et le téléchargement après confirmation.
+   navigateur vers la commande, le statut vérifié côté serveur, le montant XAF,
+   la devise `XAF` et le téléchargement après confirmation. Si les webhooks
+   sont activés, vérifier aussi leur réception et leur signature.
 6. Rejouer une requête avec le même `requestId` et confirmer qu’elle ne crée pas
-   un second paiement. Vérifier aussi un webhook à signature invalide, un
-   horodatage de plus de cinq minutes, un montant/devise incohérent et un
-   événement en double.
+   un second paiement. Si les webhooks sont activés, vérifier aussi une
+   signature invalide, un horodatage de plus de cinq minutes, un montant/devise
+   incohérent et un événement en double.
 7. Gardez les identifiants sandbox après les essais. N’activer le mode live
-   qu’après validation du parcours, du domaine HTTPS, du webhook et des
-   identifiants live renouvelés.
+   qu’après validation du parcours, du domaine HTTPS et des identifiants live
+   renouvelés.
 
 Le webhook utilise le corps HTTP brut, la signature HMAC-SHA256 sur
 `timestamp.corps`, une tolérance de cinq minutes, puis vérifie aussi la

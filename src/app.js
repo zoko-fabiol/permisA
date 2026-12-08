@@ -29,7 +29,7 @@ export function createApp({
 
   if (config && commandes) {
     app.use("/api/config", createConfigRouter(config));
-    if (config.paymentMode === "saspay" && saspay) {
+    if (config.paymentMode === "saspay" && saspay && config.saspay?.webhookSecret) {
       app.use("/api/webhooks/saspay", createSasPayWebhookRouter({ config, commandes }));
     }
     app.use("/api/paiement", express.json({ limit: "16kb" }), createPaymentRouter({ config, commandes, saspay, rateLimiters }));

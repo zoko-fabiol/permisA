@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import express from "express";
 import { test } from "node:test";
+import request from "supertest";
 import serverless from "serverless-http";
 import { normalizedEvent } from "../netlify/functions/api.mjs";
+import { createApp } from "./app.js";
 
 test("retire le préfixe de fonction Netlify et conserve les paramètres d’URL", () => {
   const event = normalizedEvent({
@@ -33,4 +35,22 @@ test("l’adaptateur Netlify transmet le corps JSON brut aux webhooks Express", 
 
   assert.equal(result.statusCode, 200);
   assert.deepEqual(JSON.parse(result.body), { isBuffer: true, body: rawBody });
+});
+
+test("ne monte pas la route webhook quand aucun secret webhook n’est configuré", async () => {
+  const app = createApp({
+    config: {
+      paymentMode: "saspay",
+      saspay: { secretKey: "test-secret", webhookSecret: null }
+    },
+    commandes: {},
+    saspay: {},
+    serveStatic: false
+  });
+
+  const response = await request(app)
+    .post("/api/webhooks/saspay")
+    .send({ event: "transaction.success" });
+
+  assert.equal(response.status, 404);
 });
