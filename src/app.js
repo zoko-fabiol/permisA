@@ -8,6 +8,22 @@ import { createAdminRouter } from "./routes/admin.js";
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, "public");
+const PAYMENT_JSON_LIMIT = 16 * 1024;
+
+function parseServerlessPaymentJson(request, response, next) {
+  if (!Buffer.isBuffer(request.body) || !request.is("application/json")) return next();
+  if (request.body.length > PAYMENT_JSON_LIMIT) {
+    return response.status(413).json({ message: "Les informations du paiement sont trop volumineuses." });
+  }
+
+  try {
+    request.body = JSON.parse(request.body.toString("utf8"));
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) return next(error);
+    return response.status(400).json({ message: "Le corps JSON du paiement est invalide." });
+  }
+  return next();
+}
 
 export function createApp({
   config = null,
@@ -32,7 +48,12 @@ export function createApp({
     if (config.paymentMode === "saspay" && saspay && config.saspay?.webhookSecret) {
       app.use("/api/webhooks/saspay", createSasPayWebhookRouter({ config, commandes }));
     }
-    app.use("/api/paiement", express.json({ limit: "16kb" }), createPaymentRouter({ config, commandes, saspay, rateLimiters }));
+    app.use(
+      "/api/paiement",
+      parseServerlessPaymentJson,
+      express.json({ limit: "16kb" }),
+      createPaymentRouter({ config, commandes, saspay, rateLimiters })
+    );
     if (livraison) {
       app.use("/telecharger", createDownloadRouter({ config, commandes, livraison }));
     }
