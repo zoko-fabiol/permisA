@@ -5,7 +5,6 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  npm_config_build_from_source = "@muhammara/native-with-source"
 
 [functions]
   node_bundler = "esbuild"
