@@ -24,8 +24,21 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
   router.post("/initier", limitByIp, (request, response, next) => {
     const parsed = commandeSchema.safeParse(request.body);
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const fieldLabels = {
+        nom: "nom",
+        telephone: "numéro de téléphone",
+        operateur: "opérateur",
+        email: "adresse e-mail",
+        requestId: "identifiant de requête"
+      };
+      const missingField = issue?.input === undefined
+        ? fieldLabels[issue.path[0]]
+        : null;
       return response.status(400).json({
-        message: parsed.error.issues[0]?.message || "Les informations du paiement sont invalides."
+        message: missingField
+          ? `Le champ « ${missingField} » n’a pas été transmis. Rechargez la page et vérifiez-le.`
+          : issue?.message || "Les informations du paiement sont invalides."
       });
     }
     request.commandeValidee = parsed.data;

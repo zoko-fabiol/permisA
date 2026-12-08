@@ -124,10 +124,13 @@
       clearInterval(minuteur);
       if (e.reference) { referenceCourante = e.reference; majReference(e.reference); }
       const configurationManquante = /pas encore configuré|clé SasPay/i.test(e.message);
+      const erreurValidation = e.status === 400;
       $("[data-message-echec]").textContent = configurationManquante
         ? e.message + " Ajoutez la clé SasPay dans la configuration du serveur puis redémarrez-le."
-        : "Connexion impossible : " + e.message + " Vérifiez votre connexion internet puis réessayez.";
-      $("[data-reessayer]").hidden = false;
+        : erreurValidation
+          ? e.message
+          : "Connexion impossible : " + e.message + " Vérifiez votre connexion internet puis réessayez.";
+      $("[data-reessayer]").hidden = erreurValidation;
       $("[data-verifier]").hidden = true;
       afficherEtat("echec");
     } finally {

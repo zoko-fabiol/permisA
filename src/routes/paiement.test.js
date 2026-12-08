@@ -195,6 +195,21 @@ test("refuse les requêtes invalides et le mode SasPay non encore activé", asyn
   assert.equal(notYetEnabled.status, 503);
 });
 
+test("identifie un champ obligatoire absent sans créer de commande", async () => {
+  const { app, records } = createTestApp();
+  const payload = commande("612345692");
+  delete payload.telephone;
+
+  const response = await request(app)
+    .post("/api/paiement/initier")
+    .set("X-Forwarded-For", "198.51.100.63")
+    .send(payload);
+
+  assert.equal(response.status, 400);
+  assert.match(response.body.message, /numéro de téléphone/);
+  assert.equal(records.size, 0);
+});
+
 test("initie SasPay avec idempotence puis livre uniquement après vérification serveur", async () => {
   const records = new Map();
   const ids = new Map();

@@ -40,6 +40,7 @@
       if (!r.ok) {
         const error = new Error(resultat.message || "Le serveur de paiement ne répond pas (" + r.status + ").");
         error.reference = resultat.reference;
+        error.status = r.status;
         throw error;
       }
       return resultat;
