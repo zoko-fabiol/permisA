@@ -19,11 +19,18 @@ commandes.
 3. Depuis un environnement connecté à Firebase CLI, publier les règles,
    index et politiques TTL du dépôt :
    `npx firebase-tools deploy --only firestore:rules,firestore:indexes --project livre-permis-a`.
-4. Relier le dossier du projet à un site Netlify. Pour inclure le PDF ignoré par
-   Git, effectuer le build/déploiement depuis une copie locale qui contient le
-   fichier source, avec Netlify CLI; ne pas publier le PDF dans `public/`.
-   `netlify.toml` déclare le PDF et les vues HTML comme fichiers privés inclus
-   uniquement dans la fonction.
+4. Relier le dossier du projet à un site Netlify. Le PDF est ignoré par Git et
+   reste privé dans le document Firestore `private_assets/permis-a-guide`.
+   Après avoir relié Netlify (`netlify link`, choisir `permisa`), exécuter une
+   fois `npm run firestore:sync-pdf`. Cette commande lit le compte de service
+   depuis les variables de fonction Netlify sans l’afficher, puis stocke le PDF
+   dans Firestore. Le document est limité à 576 Ko; le PDF actuel fait 458 539
+   octets. Les règles Firestore interdisent l’accès client; seul le serveur
+   utilise le SDK Admin. Sous Windows, lancer ensuite `npm run netlify:deploy`
+   pour publier manuellement, ou pousser le commit sur `main` pour le
+   déploiement Git. La préparation utilise le binaire Linux de Muhammara et
+   restaure le binaire Windows local. Ne lancez pas directement
+   `netlify deploy --build` sous Windows.
 5. Dans les variables d’environnement Netlify, configurer les valeurs de
    [`.env.netlify.exemple`](./.env.netlify.exemple). À renseigner :
    `URL_SITE`, `FIREBASE_PROJECT_ID=livre-permis-a`,
@@ -60,9 +67,8 @@ Le paquet natif utilise sa variante avec sources et Netlify est configuré pour
 la compiler directement, sans tenter de télécharger le binaire précompilé.
 Après compilation, la préparation Netlify retire les sources C++ inutiles au
 runtime avant d’empaqueter la fonction. Le build Linux nécessite un compilateur
-C/C++, `make` et Perl. Le PDF source,
-ignoré par Git, doit être présent lors d’un déploiement via Netlify CLI pour
-être joint au paquet privé de la fonction.
+C/C++, `make` et Perl. Le PDF n’est inclus ni dans Git ni dans le paquet Netlify;
+la fonction le lit depuis Firestore au démarrage.
 
 **Limite de vérification :** le build hébergé et les limites runtime Netlify
 doivent être testés sur le site lié avant tout paiement réel.

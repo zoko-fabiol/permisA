@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import serverless from "serverless-http";
 import { createApp } from "../../src/app.js";
 import { loadNetlifyConfig } from "../../src/netlify-config.js";
@@ -7,6 +6,7 @@ import { createFirestoreRateLimiters } from "../../src/services/firestore-rate-l
 import { createFirebaseDatabase } from "../../src/services/firebase-admin.js";
 import { createCommandesService } from "../../src/services/commandes.js";
 import { createLivraisonService } from "../../src/services/livraison.js";
+import { loadPrivatePdf } from "../../src/services/private-pdf.js";
 import { createSasPayClient } from "../../src/services/saspay.js";
 
 let readyHandler;
@@ -18,7 +18,7 @@ async function createHandler() {
   const saspay = createSasPayClient(config);
   const commandes = createCommandesService(repository, config, undefined, saspay);
   const sessionStore = new FirestoreSessionStore(db);
-  const sourcePdf = await readFile(config.pdfPath);
+  const sourcePdf = await loadPrivatePdf(db, config.pdfPath);
   const livraison = await createLivraisonService(sourcePdf);
   const app = createApp({
     config,

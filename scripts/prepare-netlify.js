@@ -14,8 +14,9 @@ const sourceDirectories = [
   path.join(nativePackage, "src"),
   path.join(nativePackage, "openssl-build")
 ];
+const targetPlatform = process.env.NETLIFY_TARGET_PLATFORM || process.platform;
 
-if (process.platform === "linux") {
+if (targetPlatform === "linux") {
   if (process.arch !== "x64") {
     throw new Error(`Binaire Muhammara Linux non configuré pour ${process.arch}.`);
   }
@@ -26,12 +27,18 @@ if (process.platform === "linux") {
   }
 
   const url = `https://github.com/julianhille/MuhammaraJS/releases/download/native-v${nativeVersion}/napi-v8-linux-x64-glibc.tar.gz`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
-  if (!response.ok) {
-    throw new Error(`Téléchargement du binaire Muhammara impossible : HTTP ${response.status}.`);
+  const download = spawnSync(
+    "curl",
+    ["--fail", "--location", "--silent", "--show-error", "--max-time", "120", url],
+    { maxBuffer: 8 * 1024 * 1024 }
+  );
+  if (download.error) throw download.error;
+  if (download.status !== 0) {
+    const detail = download.stderr?.toString("utf8").trim();
+    throw new Error(`Téléchargement du binaire Muhammara impossible${detail ? ` : ${detail}` : "."}`);
   }
 
-  const archive = Buffer.from(await response.arrayBuffer());
+  const archive = download.stdout;
   const actualHash = createHash("sha256").update(archive).digest("hex");
   if (actualHash !== expectedHash) {
     throw new Error("L’empreinte du binaire Muhammara téléchargé est invalide.");

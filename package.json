@@ -11,6 +11,8 @@
     "test": "node --test",
     "test:pdf": "node scripts/test-pdf.js",
     "netlify:prepare": "node scripts/prepare-netlify.js",
+    "netlify:deploy": "node scripts/deploy-netlify.js",
+    "firestore:sync-pdf": "node scripts/sync-firestore-pdf.js",
     "hash:password": "node scripts/hash-mot-de-passe.js"
   },
   "dependencies": {
