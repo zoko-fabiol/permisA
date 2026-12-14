@@ -29,6 +29,10 @@ Statuts `PENDING/SUCCESS/FAILED/CANCELLED` (CANCELLED « jamais atteint » actue
 ## Reprise d'un paiement en attente (14 déc.)
 `public/js/app.js` garde `pma_en_cours` ({reference, date}, 24 h) dans `localStorage` tant que le statut n'est pas final ; au rechargement, un bandeau « Vérifier mon paiement » relance `verifierCommande`. Effacé à `SUCCES`/`ECHEC`. Évite qu'un client qui valide l'USSD perde sa référence et paie deux fois.
 
+## Incident du 14 déc. : « Paiement non abouti »
+SasPay répond 401 « Clé API invalide » à toute requête : la clé live de Netlify (`SASPAY_CLE_SECRETE`) et celle du `.env` local de CSW-Arcade (différentes) sont toutes deux refusées. Diagnostic : `npx netlify logs --source functions --function api --since 2h`. Le code n'est pas en cause (mêmes 401 avant et après le passage en page hébergée).
+Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (sonde lecture seule → 404 au lieu de 401), enregistrée en secret dans Netlify `SASPAY_SECRET_KEY` (production), `SASPAY_CLE_SECRETE` supprimée, redéployé. Une variable Netlify n'est prise en compte qu'après un nouveau déploiement. Cette clé a transité par la conversation : à renouveler plus tard.
+
 ## Reste à faire (hors code)
 - Parcours sandbox réel MTN + Orange avec une clé `sk_test_` (voir `DEPLOIEMENT.md` §3).
 - Passage en live : nouvelle clé live (l'ancienne a été exposée, à révoquer), `SASPAY_URL_BASE=https://api.saspay.me/api/v1`.
