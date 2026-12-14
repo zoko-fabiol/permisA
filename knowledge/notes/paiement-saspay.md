@@ -38,6 +38,9 @@ Statuts `PENDING/SUCCESS/FAILED/CANCELLED` (CANCELLED « jamais atteint » actue
 - Refus SasPay à la création (4xx : `invalid_customer`, `invalid_method`, `no_route_available`, 401…) → 422 avec message, commande passée en ECHEC, le navigateur propose « Réessayer » avec un nouveau requestId.
 - Les mots-clés sont des suppositions : à ajuster avec les vrais textes vus dans les journaux (`npx netlify logs --source functions --function api`).
 
+## Netlify : crédits épuisés (15 déc.)
+Le déploiement de c19961e (messages d'échec) est refusé : « Skipped due to account credit usage exceeded » (CLI : `JSONHTTPError: Forbidden`). En ligne : bc8598f (SoftPay, 1000 FCFA, nouvelle clé). Piège : le site est relié à GitHub, donc chaque `git push` sur main lance un build en plus de `npm run netlify:deploy` → deux déploiements comptés. Choisir l'un ou l'autre (push seul suffit). Vérifier l'état : `npx netlify api listSiteDeploys`.
+
 ## Incident du 14 déc. : « Paiement non abouti »
 SasPay répond 401 « Clé API invalide » à toute requête : la clé live de Netlify (`SASPAY_CLE_SECRETE`) et celle du `.env` local de CSW-Arcade (différentes) sont toutes deux refusées. Diagnostic : `npx netlify logs --source functions --function api --since 2h`. Le code n'est pas en cause (mêmes 401 avant et après le passage en page hébergée).
 Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (sonde lecture seule → 404 au lieu de 401), enregistrée en secret dans Netlify `SASPAY_SECRET_KEY` (production), `SASPAY_CLE_SECRETE` supprimée, redéployé. Une variable Netlify n'est prise en compte qu'après un nouveau déploiement. Cette clé a transité par la conversation : à renouveler plus tard.
