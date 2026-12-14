@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { limiteParIp, limiteParTelephone } from "../middlewares/limite-requetes.js";
 import { CHECKOUT_PREFIX } from "../services/saspay.js";
+import { MESSAGES_MOTIFS, messageDuStatut, motifDeCreation } from "../services/motifs-paiement.js";
 
 const commandeSchema = z.object({
   nom: z.string().trim().min(2, "Indiquez votre nom.").max(60, "Le nom est trop long."),
@@ -110,6 +111,21 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
           });
         } catch (error) {
           console.error("Initialisation SasPay impossible :", error);
+          // Refus explicite de SasPay (aucune demande envoyée au téléphone) :
+          // message clair, le client peut corriger puis réessayer.
+          const motif = error.status >= 400 && error.status < 500 || error.code === "network"
+            ? motifDeCreation(error)
+            : null;
+          if (motif) {
+            await commandes.marquerEchec?.(order.reference, motif).catch(markError =>
+              console.error("Commande non marquée en échec :", markError.message));
+            return response.status(422).json({
+              reference: order.reference,
+              statut: "ECHEC",
+              motif,
+              message: MESSAGES_MOTIFS[motif]
+            });
+          }
           return response.status(502).json({
             reference: order.reference,
             message: "La demande de paiement n’a pas pu être confirmée. Ne relancez pas un nouveau paiement; vérifiez à nouveau le statut."
@@ -141,14 +157,11 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
       const result = {
         reference: order.reference,
         statut: order.statut,
-        message: order.statut === "EN_ATTENTE"
-          ? "En attente de validation."
-          : order.statut === "SUCCES"
-            ? "Paiement confirmé."
-            : order.statut === "EXPIRE"
-              ? "La demande de paiement a expiré."
-              : "Le paiement a été refusé."
+        message: messageDuStatut(order.statut, order.motif_echec)
       };
+      if (order.motif_echec && (order.statut === "ECHEC" || order.statut === "EXPIRE")) {
+        result.motif = order.motif_echec;
+      }
       if (order.statut === "SUCCES" && order.jeton_telechargement) {
         result.lienTelechargement = downloadUrl(config, order.jeton_telechargement);
       }

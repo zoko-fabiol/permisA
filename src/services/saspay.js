@@ -9,7 +9,12 @@ function unwrapResponse(body, response) {
   const data = body?.data ?? body;
   if (!response.ok || body?.success === false) {
     const code = body?.error?.code || body?.code || "provider_error";
-    throw new Error(`SasPay a refusé la requête (${response.status}, ${code}).`);
+    const error = new Error(`SasPay a refusé la requête (${response.status}, ${code}).`);
+    error.status = response.status;
+    error.code = typeof code === "string" ? code : String(code);
+    const detail = body?.message || body?.error?.message || body?.error?.detail || body?.detail;
+    error.providerMessage = typeof detail === "string" ? detail.slice(0, 300) : "";
+    throw error;
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("SasPay a retourné une réponse invalide.");
@@ -48,7 +53,9 @@ export function createSasPayClient(config, fetchImpl = fetch) {
         signal: AbortSignal.timeout(15000)
       });
     } catch (error) {
-      throw new Error(`Connexion à SasPay impossible : ${error.message}`);
+      const failure = new Error(`Connexion à SasPay impossible : ${error.message}`);
+      failure.code = "network";
+      throw failure;
     }
 
     let body;
@@ -188,6 +195,11 @@ export function createSasPayClient(config, fetchImpl = fetch) {
 
     async verifyPayment(paymentId) {
       return call(`payments/${encodeURIComponent(paymentId)}/verify/`, { method: "GET" });
+    },
+
+    // Détail complet (attempts[], status_logs[]) pour connaître le motif d’un échec.
+    async getTransaction(transactionId) {
+      return call(`transactions/${encodeURIComponent(transactionId)}/`, { method: "GET" });
     }
   };
 }

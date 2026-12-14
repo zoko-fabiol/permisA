@@ -1,5 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { CHECKOUT_PREFIX } from "./saspay.js";
+import { aUnMotifExploitable, motifDuPaiement } from "./motifs-paiement.js";
 
 const DEMO_DELAY_MS = 6000;
 const TOKEN_LIFETIME_MS = 72 * 60 * 60 * 1000;
@@ -49,6 +50,21 @@ function sameIntent(existing, order) {
 }
 
 export function createCommandesService(repository, config, clock = () => Date.now(), saspay = null) {
+  // Motif d’un échec : d’abord la réponse de vérification, sinon le détail de
+  // la transaction (attempts[], status_logs[]). Ne bloque jamais la commande.
+  async function motifDEchec(payment, transactionId) {
+    if (aUnMotifExploitable(payment) || typeof saspay?.getTransaction !== "function") {
+      return motifDuPaiement(payment);
+    }
+    try {
+      const detail = await saspay.getTransaction(transactionId);
+      return motifDuPaiement({ ...payment, ...detail, status: payment.status });
+    } catch (error) {
+      console.error("Motif d’échec SasPay indisponible :", error.message);
+      return motifDuPaiement(payment);
+    }
+  }
+
   return {
     async creer(input) {
       const requestId = input.requestId || randomUUID();
@@ -106,6 +122,7 @@ export function createCommandesService(repository, config, clock = () => Date.no
           saspay &&
           await repository.claimSasPayVerification(reference)) {
         let status = null;
+        let motif = null;
         if (order.saspay_transaction_id.startsWith(CHECKOUT_PREFIX)) {
           // Page hébergée : la session donne l’identifiant de la transaction, que
           // l’on vérifie ensuite comme un paiement (montant, devise, statut).
@@ -122,16 +139,24 @@ export function createCommandesService(repository, config, clock = () => Date.no
           const payment = await saspay.verifyPayment(order.saspay_transaction_id);
           assertSasPayPayment(payment, order);
           status = ORDER_STATUSES[payment.status] || null;
+          if (status === "ECHEC" || status === "EXPIRE") {
+            motif = await motifDEchec(payment, order.saspay_transaction_id);
+          }
         }
         if (status) {
           const token = status === "SUCCES" ? randomBytes(32).toString("hex") : null;
           const expiresAt = token ? new Date(clock() + TOKEN_LIFETIME_MS) : null;
-          await repository.completeSasPayPayment(reference, status, token, expiresAt);
+          await repository.completeSasPayPayment(reference, status, token, expiresAt, motif);
         }
         order = await repository.findByReference(reference);
       }
 
       return order;
+    },
+
+    // Refus de SasPay avant tout envoi au téléphone : la commande est close.
+    async marquerEchec(reference, motif) {
+      return repository.completeSasPayPayment(reference, "ECHEC", null, null, motif);
     },
 
     async obtenirParJeton(token) {

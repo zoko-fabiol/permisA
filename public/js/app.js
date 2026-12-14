@@ -137,13 +137,16 @@
       if (e.reference) { referenceCourante = e.reference; majReference(e.reference); memoriserEnCours(e.reference); }
       const configurationManquante = /pas encore configuré|n’est pas configuré|clé SasPay/i.test(e.message);
       const erreurValidation = e.status === 400 || e.status === 409;
+      // 422 : SasPay a refusé la demande (solde, numéro, opérateur…), rien n’a été débité.
+      const refusOperateur = e.status === 422;
       // Commande créée mais demande SasPay incertaine (502) : proposer de vérifier le statut ET de réessayer.
       // Réessayer garde le même requestId : le serveur reprend la même commande et SasPay la même
       // Idempotency-Key, donc pas de double débit (et pas de blocage si SasPay n'a jamais renvoyé d'id).
-      const aVerifier = Boolean(e.reference) && !erreurValidation;
+      const aVerifier = Boolean(e.reference) && !erreurValidation && !refusOperateur;
+      if (refusOperateur) { oublierEnCours(); if (derniereCommande) derniereCommande.requestId = null; }
       $("[data-message-echec]").textContent = configurationManquante
         ? "Le paiement en ligne est momentanément indisponible. Contactez le vendeur sur WhatsApp."
-        : erreurValidation || aVerifier
+        : erreurValidation || aVerifier || refusOperateur
           ? e.message
           : "Connexion impossible : " + e.message + " Vérifiez votre connexion internet puis réessayez.";
       $$("[data-etat='echec'] [data-whatsapp]").forEach(a => a.href = lienWa("Bonjour, j’ai un problème de paiement." + (e.reference ? " Référence : " + e.reference : "")));

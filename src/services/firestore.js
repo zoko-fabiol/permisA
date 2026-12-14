@@ -44,23 +44,24 @@ export function createFirestoreRepository(db) {
   const requestIds = db.collection(REQUEST_IDS);
   const tokens = db.collection(DOWNLOAD_TOKENS);
 
-  function applyOrderUpdate(transaction, orderRef, reference, status, token, expiresAt) {
+  function applyOrderUpdate(transaction, orderRef, reference, status, token, expiresAt, motif = null) {
     const tokenRef = token ? tokens.doc(token) : null;
     if (tokenRef) transaction.create(tokenRef, { reference, cree_le: Timestamp.now() });
     transaction.update(orderRef, {
       statut: status,
       jeton_telechargement: token,
       jeton_expire_le: dateToTimestamp(expiresAt),
+      motif_echec: motif || null,
       maj_le: Timestamp.now()
     });
   }
 
-  async function completeOrder(reference, status, token, expiresAt) {
+  async function completeOrder(reference, status, token, expiresAt, motif = null) {
     const orderRef = orders.doc(reference);
     return db.runTransaction(async transaction => {
       const snapshot = await transaction.get(orderRef);
       if (!snapshot.exists || snapshot.get("statut") !== "EN_ATTENTE") return false;
-      applyOrderUpdate(transaction, orderRef, reference, status, token, expiresAt);
+      applyOrderUpdate(transaction, orderRef, reference, status, token, expiresAt, motif);
       return true;
     });
   }
@@ -264,8 +265,8 @@ export function createFirestoreRepository(db) {
       });
     },
 
-    async completeSasPayPayment(reference, status, token, expiresAt) {
-      return completeOrder(reference, status, token, expiresAt);
+    async completeSasPayPayment(reference, status, token, expiresAt, motif = null) {
+      return completeOrder(reference, status, token, expiresAt, motif);
     },
 
     async applySasPayWebhook(reference, transactionId, status, eventType, payload, token, expiresAt) {

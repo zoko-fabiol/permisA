@@ -32,6 +32,12 @@ Statuts `PENDING/SUCCESS/FAILED/CANCELLED` (CANCELLED « jamais atteint » actue
 ## Reprise d'un paiement en attente (14 déc.)
 `public/js/app.js` garde `pma_en_cours` ({reference, date}, 24 h) dans `localStorage` tant que le statut n'est pas final ; au rechargement, un bandeau « Vérifier mon paiement » relance `verifierCommande`. Effacé à `SUCCES`/`ECHEC`. Évite qu'un client qui valide l'USSD perde sa référence et paie deux fois.
 
+## Messages d'échec (15 déc.)
+`src/services/motifs-paiement.js` : SasPay ne publie pas de codes d'échec ; le motif est un texte libre (`attempts[].error_message/error_code`, `status_logs[].reason`, lus dans la vérification, sinon `GET transactions/{id}/`). Classement par mots-clés FR/EN : SOLDE_INSUFFISANT, CODE_PIN, DELAI, ANNULE, NUMERO, PLAFOND, OPERATEUR, SERVICE, AUTRE. Piège : « Solde opérateur insuffisant côté gateway » = problème côté SasPay/opérateur → SERVICE, pas le client.
+- Stocké dans Firestore `motif_echec` ; `/statut` renvoie `motif` + message clair. MySQL : pas de colonne, message générique.
+- Refus SasPay à la création (4xx : `invalid_customer`, `invalid_method`, `no_route_available`, 401…) → 422 avec message, commande passée en ECHEC, le navigateur propose « Réessayer » avec un nouveau requestId.
+- Les mots-clés sont des suppositions : à ajuster avec les vrais textes vus dans les journaux (`npx netlify logs --source functions --function api`).
+
 ## Incident du 14 déc. : « Paiement non abouti »
 SasPay répond 401 « Clé API invalide » à toute requête : la clé live de Netlify (`SASPAY_CLE_SECRETE`) et celle du `.env` local de CSW-Arcade (différentes) sont toutes deux refusées. Diagnostic : `npx netlify logs --source functions --function api --since 2h`. Le code n'est pas en cause (mêmes 401 avant et après le passage en page hébergée).
 Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (sonde lecture seule → 404 au lieu de 401), enregistrée en secret dans Netlify `SASPAY_SECRET_KEY` (production), `SASPAY_CLE_SECRETE` supprimée, redéployé. Une variable Netlify n'est prise en compte qu'après un nouveau déploiement. Cette clé a transité par la conversation : à renouveler plus tard.
