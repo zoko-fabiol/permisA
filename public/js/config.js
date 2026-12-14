@@ -11,7 +11,7 @@ window.CONFIG = {
   produit: {
     titre: "Permis A moto au Cameroun",
     sousTitre: "Guide complet illustré et 80 QCM corrigés",
-    prix: 2000,              // prix en FCFA — À DÉFINIR
+    prix: 1000,              // prix en FCFA, remplacé par PRIX_FCFA du serveur
     prixBarre: null,         // ex. 3000 pour afficher un ancien prix barré, sinon null
     devise: "FCFA",
     pages: 70
