@@ -5,6 +5,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Pas de scripts d’installation npm sur Netlify : celui de @muhammara/native
+  # (node-pre-gyp) plante avec tar 8 forcé par overrides (« dest.on is not a
+  # function »). Le binaire Linux est installé et vérifié par netlify:prepare ;
+  # bcrypt embarque ses binaires (prebuilds/linux-x64).
+  NPM_FLAGS = "--ignore-scripts"
 
 [functions]
   node_bundler = "esbuild"
