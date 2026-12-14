@@ -65,7 +65,6 @@
     const tel = nettoyer(champTel.value);
     const email = $("#email").value.trim();
     if (nom.length < 2) { erreur("nom", "Indiquez votre nom."); ok = false; }
-    else if (!Paiement.estDemo() && C.paiement.methode === "softpay" && nom.split(/\s+/).length < 2) { erreur("nom", "Indiquez votre nom et votre prénom."); ok = false; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erreur("email", "Indiquez une adresse e-mail valide."); ok = false; }
     if (!operateur) { erreur("operateur", "Choisissez MTN Mobile Money ou Orange Money."); ok = false; }
     if (!/^6\d{8}$/.test(tel)) { erreur("telephone", "Entrez un numéro camerounais à 9 chiffres commençant par 6."); ok = false; }

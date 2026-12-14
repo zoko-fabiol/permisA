@@ -60,6 +60,12 @@ export function createSasPayClient(config, fetchImpl = fetch) {
     return unwrapResponse(body, response);
   }
 
+  // SasPay exige un e-mail client ; comme CSW-Arcade, on en fournit un de repli.
+  function fallbackEmail(order) {
+    return order.email ||
+      `client-${String(order.reference || "commande").toLowerCase()}@${new URL(config.siteUrl).hostname}`;
+  }
+
   function checkedCheckoutUrl(value) {
     if (value && typeof value !== "string") {
       throw new Error("SasPay a retourné une URL de paiement invalide.");
@@ -83,8 +89,7 @@ export function createSasPayClient(config, fetchImpl = fetch) {
   async function createCheckoutSession({ order, amount }) {
     const returnUrl = new URL("/", config.siteUrl);
     returnUrl.searchParams.set("paiement", order.reference);
-    const email = order.email ||
-      `client-${order.reference.toLowerCase()}@${new URL(config.siteUrl).hostname}`;
+    const email = fallbackEmail(order);
     const data = await call("checkout-sessions/", {
       method: "POST",
       body: JSON.stringify({
@@ -147,7 +152,7 @@ export function createSasPayClient(config, fetchImpl = fetch) {
           country: "CM",
           description: "Guide Permis A moto au Cameroun",
           customer: {
-            email: order.email,
+            email: fallbackEmail(order),
             first_name: firstName,
             last_name: lastName,
             phone: `+237${order.telephone}`

@@ -9,10 +9,11 @@ export function saspayDefaultUrl(env, secretKey) {
   return secretKey.startsWith("sk_test_") ? SASPAY_SANDBOX_URL : SASPAY_LIVE_URL;
 }
 
-/* checkout (défaut) : page de paiement hébergée SasPay, le client y choisit
-   MTN ou Orange. softpay : demande envoyée directement sur le téléphone. */
+/* softpay (défaut, comme le Mobile Money de CSW-Arcade) : la demande MTN ou
+   Orange arrive directement sur le téléphone, le client reste sur le site.
+   checkout : redirection vers la page de paiement hébergée SasPay. */
 export function saspayMethod(env) {
-  const method = env.SASPAY_METHODE?.trim().toLowerCase() || "checkout";
+  const method = env.SASPAY_METHODE?.trim().toLowerCase() || "softpay";
   if (!["checkout", "softpay"].includes(method)) {
     throw new Error("SASPAY_METHODE doit valoir checkout ou softpay.");
   }

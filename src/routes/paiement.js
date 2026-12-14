@@ -48,16 +48,8 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
     if (config.paymentMode === "saspay" && !saspay) {
       return response.status(503).json({ message: "Le service SasPay n’est pas configuré." });
     }
-    // La page hébergée SasPay (méthode par défaut) accepte un seul nom et un
-    // e-mail facultatif ; le push SoftPay exige nom, prénom et e-mail.
-    if (config.paymentMode === "saspay" &&
-        saspay.method !== "checkout" &&
-        (!request.commandeValidee.email ||
-         request.commandeValidee.nom.trim().split(/\s+/).length < 2)) {
-      return response.status(400).json({
-        message: "Pour un paiement SasPay, indiquez un nom et prénom ainsi qu’une adresse e-mail valide."
-      });
-    }
+    // Comme CSW-Arcade : un seul nom et un e-mail vide sont acceptés ; le
+    // client SasPay complète le prénom et un e-mail de repli.
 
     try {
       const order = await commandes.creer({

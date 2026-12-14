@@ -6,8 +6,11 @@ tags: [paiement, saspay, netlify, firestore]
 ---
 # Paiement SasPay
 
-## Décision (14 déc.) : même système que CSW-Arcade
-À la demande de l'utilisateur, la méthode par défaut est la **page de paiement hébergée** SasPay (`SASPAY_METHODE=checkout`), comme CSW-Arcade : `POST checkout-sessions/` → redirection `checkout_url`, le client choisit MTN/Orange chez SasPay. Configuration minimale : `SASPAY_SECRET_KEY` (ou `SASPAY_CLE_SECRETE`) seule ; URL déduite de la clé (`sk_test_` → sandbox, sinon live), voir `src/saspay-config.js`.
+## Décision (14 déc., révisée) : tout sur le site, SoftPay par défaut
+L'utilisateur ne veut pas de redirection vers l'interface SasPay : la méthode par défaut est **SoftPay** (demande MTN/Orange poussée sur le téléphone, le client reste sur le site), comme l'onglet Mobile Money de CSW-Arcade. Un seul nom et un e-mail vide sont acceptés (prénom = nom, e-mail de repli). Si SasPay renvoie malgré tout une `checkout_url` (opérateur qui l'exige), le navigateur y est redirigé : non évitable côté site.
+
+## Page hébergée (`SASPAY_METHODE=checkout`, plus le défaut)
+Parcours d'abord retenu puis écarté par l'utilisateur : `POST checkout-sessions/` → redirection `checkout_url`, le client choisit MTN/Orange chez SasPay. Configuration minimale : `SASPAY_SECRET_KEY` (ou `SASPAY_CLE_SECRETE`) seule ; URL déduite de la clé (`sk_test_` → sandbox, sinon live), voir `src/saspay-config.js`.
 - La session est stockée dans `saspay_transaction_id` avec le préfixe `session:` (pas de migration MySQL, VARCHAR(100) suffit).
 - Vérification : `GET checkout-sessions/{id}/status/` → `transaction_id` → `payments/{id}/verify/` (montant, XAF). `SUCCESS` → `SUCCES` ; session `EXPIRED/CANCELLED` → `EXPIRE` ; transaction `FAILED` laisse la commande en attente (le client peut réessayer sur la même page SasPay).
 - Pas d'`Idempotency-Key` sur les sessions : `/initier` relit la commande et réutilise `saspay_checkout_url` au lieu de créer une seconde session.

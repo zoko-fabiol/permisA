@@ -45,6 +45,28 @@ test("crée une page de paiement hébergée SasPay en XAF avec la référence au
   });
 });
 
+test("SoftPay accepte un seul nom et sans e-mail, comme CSW-Arcade", async () => {
+  let body;
+  const client = createSasPayClient(
+    { ...checkoutConfig, saspay: { ...checkoutConfig.saspay, method: "softpay" } },
+    async (_url, options) => {
+      body = JSON.parse(options.body);
+      return jsonResponse({ success: true, data: { id: "pay-1", status: "PENDING", checkout_url: "" } }, 201);
+    }
+  );
+  const result = await client.initiatePayment({
+    order: { reference: "PMA-261214-ABCDE", nom: "Jean", telephone: "677123456", operateur: "mtn", email: "" },
+    requestId: randomUUID(),
+    amount: 2000
+  });
+  assert.equal(body.network, "mtn_cm");
+  assert.equal(body.customer.first_name, "Jean");
+  assert.equal(body.customer.last_name, "Jean");
+  assert.equal(body.customer.email, "client-pma-261214-abcde@permisa.netlify.app");
+  assert.equal(body.return_url, "https://permisa.netlify.app/?paiement=PMA-261214-ABCDE");
+  assert.equal(result.checkout_url, null);
+});
+
 test("refuse une session sans page de paiement HTTPS", async () => {
   const client = createSasPayClient(checkoutConfig, async () =>
     jsonResponse({ id: "sess-2", status: "PENDING", checkout_url: "http://pay.saspay.me/c/sess-2" }, 201));
@@ -195,14 +217,14 @@ function netlifyEnv(overrides) {
 test("configuration minimale : la clé seule suffit, l’URL suit le type de clé", () => {
   const sandbox = loadNetlifyConfig(netlifyEnv({ SASPAY_SECRET_KEY: "sk_test_abc" }));
   assert.equal(sandbox.saspay.baseUrl, "https://sandbox-api.saspay.me/api/v1");
-  assert.equal(sandbox.saspay.method, "checkout");
+  assert.equal(sandbox.saspay.method, "softpay");
   assert.equal(sandbox.saspay.webhookSecret, null);
 
   const live = loadNetlifyConfig(netlifyEnv({ SASPAY_CLE_SECRETE: "sk_live_abc" }));
   assert.equal(live.saspay.baseUrl, "https://api.saspay.me/api/v1");
 
-  const softpay = loadNetlifyConfig(netlifyEnv({ SASPAY_SECRET_KEY: "sk_live_abc", SASPAY_METHODE: "softpay" }));
-  assert.equal(softpay.saspay.method, "softpay");
+  const checkout = loadNetlifyConfig(netlifyEnv({ SASPAY_SECRET_KEY: "sk_live_abc", SASPAY_METHODE: "checkout" }));
+  assert.equal(checkout.saspay.method, "checkout");
 
   assert.throws(() => loadNetlifyConfig(netlifyEnv({})), /SASPAY_SECRET_KEY/);
   assert.throws(() => loadNetlifyConfig(netlifyEnv({ SASPAY_SECRET_KEY: "k", SASPAY_METHODE: "carte" })), /SASPAY_METHODE/);
