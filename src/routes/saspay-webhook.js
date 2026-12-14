@@ -1,6 +1,7 @@
 import express from "express";
 import { Router } from "express";
 import { verifySasPayWebhook } from "../services/saspay.js";
+import { WEBHOOK_STATUSES } from "../services/commandes.js";
 
 export function createSasPayWebhookRouter({ config, commandes }) {
   const router = Router();
@@ -21,7 +22,7 @@ export function createSasPayWebhookRouter({ config, commandes }) {
     if (!payload || typeof payload.event !== "string" || payload.event !== eventHeader) {
       return response.status(400).send("Type d’événement SasPay invalide.");
     }
-    if (!["transaction.success", "transaction.failed"].includes(payload.event)) {
+    if (!WEBHOOK_STATUSES[payload.event]) {
       return response.sendStatus(204);
     }
 

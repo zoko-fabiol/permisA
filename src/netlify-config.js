@@ -1,4 +1,5 @@
 import path from "node:path";
+import { saspayDefaultUrl, saspayMethod } from "./saspay-config.js";
 
 function required(env, key) {
   const value = env[key]?.trim();
@@ -41,7 +42,10 @@ export function loadNetlifyConfig(env = process.env) {
   }
   serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
 
-  const rawBaseUrl = required(env, "SASPAY_URL_BASE");
+  const saspayKey = env.SASPAY_SECRET_KEY?.trim() || env.SASPAY_CLE_SECRETE?.trim();
+  if (!saspayKey) throw new Error("Variable Netlify obligatoire absente : SASPAY_SECRET_KEY");
+  const rawBaseUrl = saspayDefaultUrl(env, saspayKey);
+  const method = saspayMethod(env);
   let apiUrl;
   try {
     apiUrl = new URL(rawBaseUrl);
@@ -92,7 +96,8 @@ export function loadNetlifyConfig(env = process.env) {
     firebase: Object.freeze({ projectId, serviceAccount }),
     saspay: Object.freeze({
       baseUrl: `${apiUrl.origin}${apiUrl.pathname}`.replace(/\/$/, ""),
-      secretKey: required(env, "SASPAY_CLE_SECRETE"),
+      secretKey: saspayKey,
+      method,
       webhookSecret: env.SASPAY_SECRET_WEBHOOK?.trim() || null
     })
   });

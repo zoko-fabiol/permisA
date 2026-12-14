@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { limiteParIp, limiteParTelephone } from "../middlewares/limite-requetes.js";
+import { CHECKOUT_PREFIX } from "../services/saspay.js";
 
 const commandeSchema = z.object({
   nom: z.string().trim().min(2, "Indiquez votre nom.").max(60, "Le nom est trop long."),
@@ -47,7 +48,10 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
     if (config.paymentMode === "saspay" && !saspay) {
       return response.status(503).json({ message: "Le service SasPay n’est pas configuré." });
     }
+    // La page hébergée SasPay (méthode par défaut) accepte un seul nom et un
+    // e-mail facultatif ; le push SoftPay exige nom, prénom et e-mail.
     if (config.paymentMode === "saspay" &&
+        saspay.method !== "checkout" &&
         (!request.commandeValidee.email ||
          request.commandeValidee.nom.trim().split(/\s+/).length < 2)) {
       return response.status(400).json({
@@ -62,21 +66,42 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
         userAgent: request.get("user-agent") || ""
       });
       if (config.paymentMode === "saspay") {
-        if (order.statut !== "EN_ATTENTE") {
-          const current = await commandes.obtenir(order.reference);
+        // Même requestId rejoué alors qu’une page SasPay existe déjà : on la
+        // réutilise (les sessions hébergées n’acceptent pas d’Idempotency-Key).
+        let existing;
+        try {
+          existing = await commandes.obtenir(order.reference);
+        } catch (error) {
+          console.error("Vérification SasPay impossible :", error);
+          return response.status(502).json({
+            reference: order.reference,
+            message: "Le paiement n’a pas pu être vérifié. Ne relancez pas un nouveau paiement; vérifiez à nouveau le statut."
+          });
+        }
+        if (existing && existing.statut !== "EN_ATTENTE") {
           const result = {
-            reference: current.reference,
-            statut: current.statut,
-            message: current.statut === "SUCCES" ? "Paiement confirmé." : "Cette demande de paiement est terminée."
+            reference: existing.reference,
+            statut: existing.statut,
+            message: existing.statut === "SUCCES" ? "Paiement confirmé." : "Cette demande de paiement est terminée."
           };
-          if (current.statut === "SUCCES" && current.jeton_telechargement) {
-            result.lienTelechargement = downloadUrl(config, current.jeton_telechargement);
+          if (existing.statut === "SUCCES" && existing.jeton_telechargement) {
+            result.lienTelechargement = downloadUrl(config, existing.jeton_telechargement);
           }
           return response.status(200).json(result);
         }
+        if (existing?.saspay_checkout_url &&
+            String(existing.saspay_transaction_id || "").startsWith(CHECKOUT_PREFIX)) {
+          return response.status(200).json({
+            ...order,
+            statut: "EN_ATTENTE",
+            checkout_url: existing.saspay_checkout_url,
+            instructions: [],
+            message: "Ouverture de la page de paiement SasPay."
+          });
+        }
         try {
           const payment = await saspay.initiatePayment({
-            order: request.commandeValidee,
+            order: { ...request.commandeValidee, reference: order.reference },
             requestId: order.requestId,
             amount: config.price
           });
@@ -86,7 +111,10 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
             ...order,
             statut: "EN_ATTENTE",
             checkout_url: payment.checkout_url,
-            message: "Demande de paiement envoyée. Validez-la sur votre téléphone."
+            instructions: payment.instructions || [],
+            message: payment.checkout_url
+              ? "Ouverture de la page de paiement SasPay."
+              : "Demande de paiement envoyée. Validez-la sur votre téléphone."
           });
         } catch (error) {
           console.error("Initialisation SasPay impossible :", error);

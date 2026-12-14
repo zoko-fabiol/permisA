@@ -44,6 +44,28 @@ test("vérifie la signature et l’événement SasPay avant de le traiter", asyn
   assert.deepEqual(received, [{ event: payload.event, payload }]);
 });
 
+test("transmet transaction.cancelled et ignore les autres événements signés", async () => {
+  const received = [];
+  const app = express();
+  app.use("/webhook", createSasPayWebhookRouter({
+    config: { saspay: { webhookSecret: secret } },
+    commandes: { async traiterWebhookSasPay(event) { received.push(event); return true; } }
+  }));
+  for (const event of ["transaction.cancelled", "webhook.test", "toString"]) {
+    const payload = { event, data: { id: "payment-123" } };
+    const signed = signedRequest(payload);
+    const response = await request(app)
+      .post("/webhook")
+      .set("Content-Type", "application/json")
+      .set("X-Webhook-Signature", signed.signature)
+      .set("X-Webhook-Timestamp", signed.timestamp)
+      .set("X-Webhook-Event", event)
+      .send(signed.rawBody.toString("utf8"));
+    assert.equal(response.status, 204);
+  }
+  assert.deepEqual(received, ["transaction.cancelled"]);
+});
+
 test("rejette les signatures invalides et les événements non cohérents", async () => {
   const app = express();
   app.use("/webhook", createSasPayWebhookRouter({

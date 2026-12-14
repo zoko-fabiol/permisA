@@ -1,4 +1,5 @@
 import path from "node:path";
+import { saspayDefaultUrl, saspayMethod } from "./saspay-config.js";
 
 const REQUIRED_ALWAYS = [
   "NODE_ENV",
@@ -38,10 +39,9 @@ function requireUrl(value, name, allowLocalHttp = false) {
 
 export function loadConfig(env = process.env) {
   const missing = REQUIRED_ALWAYS.filter(name => !env[name]?.trim());
-  if (env.PAIEMENT_MODE === "saspay") {
-    for (const name of ["SASPAY_URL_BASE", "SASPAY_CLE_SECRETE"]) {
-      if (!env[name]?.trim()) missing.push(name);
-    }
+  if (env.PAIEMENT_MODE === "saspay" &&
+      !env.SASPAY_SECRET_KEY?.trim() && !env.SASPAY_CLE_SECRETE?.trim()) {
+    missing.push("SASPAY_SECRET_KEY (ou SASPAY_CLE_SECRETE)");
   }
   if (missing.length) {
     throw new Error(`Variables d’environnement obligatoires absentes : ${missing.join(", ")}`);
@@ -99,11 +99,12 @@ export function loadConfig(env = process.env) {
   };
 
   if (paymentMode === "saspay") {
-    const apiUrlValue = requireValue(env, "SASPAY_URL_BASE");
-    const apiUrl = requireUrl(apiUrlValue, "SASPAY_URL_BASE", nodeEnv !== "production");
+    const secretKey = env.SASPAY_SECRET_KEY?.trim() || env.SASPAY_CLE_SECRETE.trim();
+    const apiUrl = requireUrl(saspayDefaultUrl(env, secretKey), "SASPAY_URL_BASE", nodeEnv !== "production");
     config.saspay = {
       baseUrl: `${apiUrl.origin}${apiUrl.pathname}`.replace(/\/$/, ""),
-      secretKey: requireValue(env, "SASPAY_CLE_SECRETE"),
+      secretKey,
+      method: saspayMethod(env),
       webhookSecret: env.SASPAY_SECRET_WEBHOOK?.trim() || null
     };
   }

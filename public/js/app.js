@@ -65,6 +65,7 @@
     const tel = nettoyer(champTel.value);
     const email = $("#email").value.trim();
     if (nom.length < 2) { erreur("nom", "Indiquez votre nom."); ok = false; }
+    else if (!Paiement.estDemo() && C.paiement.methode === "softpay" && nom.split(/\s+/).length < 2) { erreur("nom", "Indiquez votre nom et votre prénom."); ok = false; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erreur("email", "Indiquez une adresse e-mail valide."); ok = false; }
     if (!operateur) { erreur("operateur", "Choisissez MTN Mobile Money ou Orange Money."); ok = false; }
     if (!/^6\d{8}$/.test(tel)) { erreur("telephone", "Entrez un numéro camerounais à 9 chiffres commençant par 6."); ok = false; }
@@ -94,6 +95,15 @@
     }, 500);
   }
   function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); }
+  /* Instructions renvoyées par SasPay (paiement « push ») : texte seulement, jamais de HTML. */
+  function majInstructions(liste) {
+    const boite = $("[data-instructions]", modale);
+    if (!boite || !Array.isArray(liste)) return;
+    boite.replaceChildren(...liste.filter(t => typeof t === "string" && t.trim()).map(t => {
+      const li = document.createElement("li"); li.textContent = t; return li;
+    }));
+    boite.hidden = boite.children.length === 0;
+  }
 
   async function lancerPaiement(donnees) {
     const op = C.paiement.operateurs.find(o => o.id === operateur);
@@ -107,12 +117,15 @@
     $("[data-tel-affiche]").textContent = "+237 " + donnees.telephone.replace(/(\d)(\d{2})(\d{2})(\d{2})(\d{2})/, "$1$2 $3 $4 $5");
     $("[data-operateur-nom]").textContent = op ? op.nom : "";
     majReference(null);
+    majInstructions([]);
     afficherEtat("attente"); ouvrir(); lancerCompteur();
     enCours = true; $("#payer").disabled = true;
 
     try {
       const res = await Paiement.payer(commande, etat => {
         if (etat.reference) { referenceCourante = etat.reference; majReference(etat.reference); }
+        if (etat.instructions) majInstructions(etat.instructions);
+        suivreEnCours(etat);
       });
       clearInterval(minuteur);
       if (res.checkout_url) {
@@ -122,16 +135,21 @@
       afficherResultat(res, donnees.nom);
     } catch (e) {
       clearInterval(minuteur);
-      if (e.reference) { referenceCourante = e.reference; majReference(e.reference); }
-      const configurationManquante = /pas encore configuré|clé SasPay/i.test(e.message);
-      const erreurValidation = e.status === 400;
+      if (e.reference) { referenceCourante = e.reference; majReference(e.reference); memoriserEnCours(e.reference); }
+      const configurationManquante = /pas encore configuré|n’est pas configuré|clé SasPay/i.test(e.message);
+      const erreurValidation = e.status === 400 || e.status === 409;
+      // Commande créée mais demande SasPay incertaine (502) : proposer de vérifier le statut ET de réessayer.
+      // Réessayer garde le même requestId : le serveur reprend la même commande et SasPay la même
+      // Idempotency-Key, donc pas de double débit (et pas de blocage si SasPay n'a jamais renvoyé d'id).
+      const aVerifier = Boolean(e.reference) && !erreurValidation;
       $("[data-message-echec]").textContent = configurationManquante
-        ? e.message + " Ajoutez la clé SasPay dans la configuration du serveur puis redémarrez-le."
-        : erreurValidation
+        ? "Le paiement en ligne est momentanément indisponible. Contactez le vendeur sur WhatsApp."
+        : erreurValidation || aVerifier
           ? e.message
           : "Connexion impossible : " + e.message + " Vérifiez votre connexion internet puis réessayez.";
+      $$("[data-etat='echec'] [data-whatsapp]").forEach(a => a.href = lienWa("Bonjour, j’ai un problème de paiement." + (e.reference ? " Référence : " + e.reference : "")));
       $("[data-reessayer]").hidden = erreurValidation;
-      $("[data-verifier]").hidden = true;
+      $("[data-verifier]").hidden = !aVerifier;
       afficherEtat("echec");
     } finally {
       enCours = false; $("#payer").disabled = false;
@@ -170,7 +188,7 @@
     majReference(reference);
     afficherEtat("attente"); ouvrir(); lancerCompteur();
     try {
-      const res = await Paiement.suivre(reference, etat => { if (etat.reference) majReference(etat.reference); });
+      const res = await Paiement.suivre(reference, etat => { if (etat.reference) majReference(etat.reference); suivreEnCours(etat); });
       clearInterval(minuteur);
       afficherResultat(res, "");
     } catch (e) {
@@ -200,16 +218,54 @@
     if (Paiement.estDemo()) { e.preventDefault(); toast("Mode démo : ici le vrai fichier PDF sera téléchargé."); }
   });
 
+  /* ---------- Paiement en attente mémorisé sur l'appareil ----------
+     Pendant la validation sur le téléphone (USSD, appli opérateur ou page
+     SasPay), le navigateur peut recharger la page : la référence est gardée
+     24 h pour reprendre la vérification au lieu de payer une seconde fois. */
+  const REF_VALIDE = /^PMA-\d{6}-[A-Z0-9]{5}$/;
+  const DUREE_EN_COURS = 24 * 60 * 60 * 1000;
+  function memoriserEnCours(reference) {
+    if (Paiement.estDemo() || !REF_VALIDE.test(reference || "")) return;
+    try { localStorage.setItem("pma_en_cours", JSON.stringify({ reference: reference, date: Date.now() })); } catch (e) { /* stockage indisponible */ }
+  }
+  function oublierEnCours() {
+    try { localStorage.removeItem("pma_en_cours"); } catch (e) { /* stockage indisponible */ }
+    const bar = $(".rappel-en-cours"); if (bar) bar.remove();
+  }
+  function suivreEnCours(etat) {
+    if (!etat || !etat.reference) return;
+    if (etat.statut === "SUCCES" || etat.statut === "ECHEC") oublierEnCours();
+    else memoriserEnCours(etat.reference);
+  }
+  function lireEnCours() {
+    try {
+      const p = JSON.parse(localStorage.getItem("pma_en_cours") || "null");
+      if (p && REF_VALIDE.test(p.reference) && Date.now() - p.date < DUREE_EN_COURS) return p;
+      if (p) localStorage.removeItem("pma_en_cours");
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
   const retourPaiement = new URLSearchParams(window.location.search).get("paiement");
-  if (retourPaiement && /^PMA-\d{6}-[A-Z0-9]{5}$/.test(retourPaiement)) {
+  if (retourPaiement && REF_VALIDE.test(retourPaiement)) {
     const url = new URL(window.location.href);
     url.searchParams.delete("paiement");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     verifierCommande(retourPaiement);
+  } else {
+    const enAttente = lireEnCours();
+    if (enAttente) {
+      const bar = document.createElement("div"); bar.className = "rappel-achat rappel-en-cours";
+      bar.innerHTML = 'Un paiement est en cours de validation (réf. <b></b>). <a href="#">Vérifier mon paiement</a>';
+      $("b", bar).textContent = enAttente.reference;
+      $("a", bar).addEventListener("click", e => { e.preventDefault(); verifierCommande(enAttente.reference); });
+      document.body.prepend(bar);
+    }
   }
 
   /* ---------- Achats mémorisés sur l'appareil ---------- */
   function memoriser(achat) {
+    oublierEnCours();
     try { localStorage.setItem("pma_achat", JSON.stringify(achat)); } catch (e) { /* stockage indisponible */ }
   }
   try {

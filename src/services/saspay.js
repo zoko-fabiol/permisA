@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const WEBHOOK_TOLERANCE_SECONDS = 300;
+export const CHECKOUT_PREFIX = "session:";
+export const SASPAY_LIVE_URL = "https://api.saspay.me/api/v1";
+export const SASPAY_SANDBOX_URL = "https://sandbox-api.saspay.me/api/v1";
 
 function unwrapResponse(body, response) {
   const data = body?.data ?? body;
@@ -12,6 +15,22 @@ function unwrapResponse(body, response) {
     throw new Error("SasPay a retourné une réponse invalide.");
   }
   return data;
+}
+
+/* SasPay renvoie des `instructions` à afficher au client en paiement « push »
+   (type non documenté : chaîne, liste de chaînes ou d’objets). On ne garde que du texte court. */
+export function normalizeInstructions(raw) {
+  const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return items
+    .map(item => typeof item === "string"
+      ? item
+      : item && typeof item === "object"
+        ? item.text || item.message || item.instruction || item.description || ""
+        : "")
+    .filter(text => typeof text === "string")
+    .map(text => text.trim().slice(0, 300))
+    .filter(Boolean)
+    .slice(0, 5);
 }
 
 export function createSasPayClient(config, fetchImpl = fetch) {
@@ -41,8 +60,79 @@ export function createSasPayClient(config, fetchImpl = fetch) {
     return unwrapResponse(body, response);
   }
 
+  function checkedCheckoutUrl(value) {
+    if (value && typeof value !== "string") {
+      throw new Error("SasPay a retourné une URL de paiement invalide.");
+    }
+    if (!value) return null;
+    let checkoutUrl;
+    try {
+      checkoutUrl = new URL(value);
+    } catch {
+      throw new Error("SasPay a retourné une URL de paiement invalide.");
+    }
+    if (checkoutUrl.protocol !== "https:") {
+      throw new Error("SasPay a retourné une URL de paiement non sécurisée.");
+    }
+    return checkoutUrl.toString();
+  }
+
+  /* Page de paiement hébergée SasPay (même parcours que CSW-Arcade) : le client
+     choisit MTN ou Orange sur la page SasPay. L’identifiant de session est
+     préfixé par CHECKOUT_PREFIX pour le distinguer d’un identifiant de paiement. */
+  async function createCheckoutSession({ order, amount }) {
+    const returnUrl = new URL("/", config.siteUrl);
+    returnUrl.searchParams.set("paiement", order.reference);
+    const email = order.email ||
+      `client-${order.reference.toLowerCase()}@${new URL(config.siteUrl).hostname}`;
+    const data = await call("checkout-sessions/", {
+      method: "POST",
+      body: JSON.stringify({
+        amount: Number(amount).toFixed(2),
+        currency: "XAF",
+        country: "CM",
+        description: "Guide Permis A moto au Cameroun",
+        customer_email: email,
+        customer_name: order.nom.trim(),
+        customer_phone: `+237${order.telephone}`,
+        return_url: returnUrl.toString(),
+        metadata: { reference: order.reference }
+      })
+    });
+    if (typeof data.id !== "string" || !data.id) {
+      throw new Error("SasPay n’a pas fourni l’identifiant de la session de paiement.");
+    }
+    const checkoutUrl = checkedCheckoutUrl(data.checkout_url);
+    if (!checkoutUrl) throw new Error("SasPay n’a pas fourni la page de paiement.");
+    return {
+      id: `${CHECKOUT_PREFIX}${data.id}`,
+      status: typeof data.status === "string" ? data.status : "PENDING",
+      checkout_url: checkoutUrl,
+      instructions: []
+    };
+  }
+
   return {
-    async initiatePayment({ order, requestId, amount }) {
+    method: config.saspay.method || "softpay",
+
+    async initiatePayment(input) {
+      if ((config.saspay.method || "softpay") === "checkout") return createCheckoutSession(input);
+      return this.initiateSoftPay(input);
+    },
+
+    async checkoutStatus(storedId) {
+      const sessionId = String(storedId).startsWith(CHECKOUT_PREFIX)
+        ? String(storedId).slice(CHECKOUT_PREFIX.length)
+        : String(storedId);
+      const data = await call(`checkout-sessions/${encodeURIComponent(sessionId)}/status/`, { method: "GET" });
+      return {
+        status: typeof data.status === "string" ? data.status.toUpperCase() : "",
+        transactionId: typeof data.transaction_id === "string" && data.transaction_id ? data.transaction_id : null,
+        transactionStatus: typeof data.transaction_status === "string" ? data.transaction_status.toUpperCase() : ""
+      };
+    },
+
+    async initiateSoftPay({ order, requestId, amount }) {
       const names = order.nom.trim().split(/\s+/);
       const firstName = names.shift();
       const lastName = names.join(" ") || firstName;
@@ -86,7 +176,8 @@ export function createSasPayClient(config, fetchImpl = fetch) {
       return {
         id: data.id,
         status: data.status,
-        checkout_url: data.checkout_url || null
+        checkout_url: data.checkout_url || null,
+        instructions: normalizeInstructions(data.instructions)
       };
     },
 

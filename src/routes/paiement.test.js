@@ -109,6 +109,7 @@ test("sert une configuration publique sans divulguer les secrets", async () => {
   assert.deepEqual(response.body, {
     prix: 2000,
     mode: "demo",
+    methode: null,
     whatsapp: "237699000000"
   });
 });
@@ -299,7 +300,9 @@ test("initie SasPay avec idempotence puis livre uniquement après vérification 
     .send(input);
   assert.equal(retry.status, 200);
   assert.equal(retry.body.reference, first.body.reference);
-  assert.equal(initCount, 2);
+  // Le paiement est déjà confirmé chez SasPay : pas de seconde demande.
+  assert.equal(retry.body.statut, "SUCCES");
+  assert.equal(initCount, 1);
 
   const confirmed = await request(app)
     .get("/api/paiement/statut")

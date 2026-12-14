@@ -1,8 +1,19 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { CHECKOUT_PREFIX } from "./saspay.js";
 
 const DEMO_DELAY_MS = 6000;
 const TOKEN_LIFETIME_MS = 72 * 60 * 60 * 1000;
 const DUPLICATE_ENTRY = "ER_DUP_ENTRY";
+// Sans prototype : une valeur comme « toString » ne doit jamais correspondre.
+export const WEBHOOK_STATUSES = Object.freeze({
+  __proto__: null,
+  "transaction.success": "SUCCESS",
+  "transaction.failed": "FAILED",
+  "transaction.cancelled": "CANCELLED"
+});
+const ORDER_STATUSES = Object.freeze({ __proto__: null, SUCCESS: "SUCCES", FAILED: "ECHEC", CANCELLED: "EXPIRE" });
+// Statuts de session hébergée qui ne peuvent plus aboutir à un paiement.
+const CLOSED_SESSION_STATUSES = new Set(["EXPIRED", "CANCELLED", "CANCELED"]);
 
 function nouvelleReference(now) {
   const date = new Date(now).toISOString().slice(2, 10).replaceAll("-", "");
@@ -94,15 +105,24 @@ export function createCommandesService(repository, config, clock = () => Date.no
           order.saspay_transaction_id &&
           saspay &&
           await repository.claimSasPayVerification(reference)) {
-        const payment = await saspay.verifyPayment(order.saspay_transaction_id);
-        assertSasPayPayment(payment, order);
-        const status = payment.status === "SUCCESS"
-          ? "SUCCES"
-          : payment.status === "FAILED"
-            ? "ECHEC"
-            : payment.status === "CANCELLED"
-              ? "EXPIRE"
-              : null;
+        let status = null;
+        if (order.saspay_transaction_id.startsWith(CHECKOUT_PREFIX)) {
+          // Page hébergée : la session donne l’identifiant de la transaction, que
+          // l’on vérifie ensuite comme un paiement (montant, devise, statut).
+          // Un échec de transaction ne clôt pas la commande : le client peut
+          // réessayer sur la même page SasPay tant que la session est ouverte.
+          const session = await saspay.checkoutStatus(order.saspay_transaction_id);
+          if (session.transactionId) {
+            const payment = await saspay.verifyPayment(session.transactionId);
+            assertSasPayPayment(payment, { ...order, saspay_transaction_id: session.transactionId });
+            if (payment.status === "SUCCESS") status = "SUCCES";
+          }
+          if (!status && CLOSED_SESSION_STATUSES.has(session.status)) status = "EXPIRE";
+        } else {
+          const payment = await saspay.verifyPayment(order.saspay_transaction_id);
+          assertSasPayPayment(payment, order);
+          status = ORDER_STATUSES[payment.status] || null;
+        }
         if (status) {
           const token = status === "SUCCES" ? randomBytes(32).toString("hex") : null;
           const expiresAt = token ? new Date(clock() + TOKEN_LIFETIME_MS) : null;
@@ -127,7 +147,8 @@ export function createCommandesService(repository, config, clock = () => Date.no
     },
 
     async traiterWebhookSasPay(eventType, payload) {
-      if (!saspay || !payload?.data || !["transaction.success", "transaction.failed"].includes(eventType)) {
+      const expectedStatus = WEBHOOK_STATUSES[eventType];
+      if (!saspay || !payload?.data || !expectedStatus) {
         return false;
       }
       const paymentId = payload.data.id;
@@ -137,7 +158,6 @@ export function createCommandesService(repository, config, clock = () => Date.no
 
       const payment = await saspay.verifyPayment(paymentId);
       assertSasPayPayment(payment, order);
-      const expectedStatus = eventType === "transaction.success" ? "SUCCESS" : "FAILED";
       if (payment.status !== expectedStatus ||
           payload.data.status !== expectedStatus ||
           payload.data.currency !== "XAF" ||
@@ -147,7 +167,7 @@ export function createCommandesService(repository, config, clock = () => Date.no
         throw new Error("L’événement SasPay ne correspond pas au paiement vérifié.");
       }
 
-      const status = expectedStatus === "SUCCESS" ? "SUCCES" : "ECHEC";
+      const status = ORDER_STATUSES[expectedStatus];
       const token = status === "SUCCES" ? randomBytes(32).toString("hex") : null;
       const expiresAt = token ? new Date(clock() + TOKEN_LIFETIME_MS) : null;
       return repository.applySasPayWebhook(
