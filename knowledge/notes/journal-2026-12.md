@@ -8,4 +8,4 @@ tags: [journal]
 
 - **14 déc.** : mémoire du projet initialisée (`knowledge/`, Graphify).
 - **14 déc.** : paiement SasPay audité contre la doc (conforme) ; reprise d'un paiement en attente côté navigateur ([[paiement-saspay]]).
-- **14 déc.** : paiement aligné sur CSW-Arcade : page hébergée SasPay par défaut, clé seule obligatoire ; bug `return_url` sans référence corrigé ([[paiement-saspay]]).
+- **14 déc.** : paiement aligné sur CSW-Arcade : page hébergée SasPay par défaut, clé seule obligatoire ; bug `return_url` sans référence corrigé ([[paiement-saspay]]). Commits 1fd92f2 + 95d8e74, déployé sur Netlify (`npm run netlify:deploy`, deploy 6b2070611c3a0a60101a3f03, état ready). Depuis ce poste, la poignée de main TLS vers `*.netlify.app` échouait juste après (api.netlify.com OK) : vérification HTTP du site faite seulement via l'API Netlify.
