@@ -19,7 +19,7 @@ window.CONFIG = {
 
   /* --- Vendeur -------------------------------------------------------- */
   vendeur: {
-    nom: "Votre nom ou marque",        // À REMPLACER
+    nom: "Clauseph-Sorel Wandji",
     whatsapp: "237694116078"
   },
 
