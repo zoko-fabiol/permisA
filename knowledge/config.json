@@ -1,0 +1,45 @@
+{
+  "projet": "permis-a-moto-cameroun",
+  "sources": [
+    "netlify",
+    "scripts",
+    "src"
+  ],
+  "ignorer": "(^|/)(build|out|coverage|vendor|target|bin|obj|android|ios|\\.next)(/|$)",
+  "categories": [
+    [
+      "(^|/)src/(App|app|main|index)\\.[jt]sx?$",
+      "app"
+    ],
+    [
+      "(^|/)(tests?|__tests__|e2e|spec)/|\\.(test|spec)\\.[jt]sx?$",
+      "tests"
+    ],
+    [
+      "(^|/)(components|pages|views|screens|layouts|ui)/",
+      "composant"
+    ],
+    [
+      "(^|/)(hooks|context|contexts|store|stores|state)/",
+      "hook"
+    ],
+    [
+      "(^|/)(services|api|clients)/",
+      "service"
+    ],
+    [
+      "(^|/)(server|functions|netlify|backend|routes|controllers|workers?)/",
+      "serveur"
+    ],
+    [
+      "(^|/)(data|fixtures|constants)/",
+      "donnees"
+    ]
+  ],
+  "alias": [],
+  "libelles": {
+    "hook": "Hooks et état",
+    "serveur": "Serveur et fonctions",
+    "bug": "Bugs et points d'attention"
+  }
+}

@@ -1,0 +1,34 @@
+---
+type: note
+titre: Paiement SasPay (parcours complet)
+date: 2026-12-14
+tags: [paiement, saspay, netlify, firestore]
+---
+# Paiement SasPay
+
+## Décision (14 déc.) : même système que CSW-Arcade
+À la demande de l'utilisateur, la méthode par défaut est la **page de paiement hébergée** SasPay (`SASPAY_METHODE=checkout`), comme CSW-Arcade : `POST checkout-sessions/` → redirection `checkout_url`, le client choisit MTN/Orange chez SasPay. Configuration minimale : `SASPAY_SECRET_KEY` (ou `SASPAY_CLE_SECRETE`) seule ; URL déduite de la clé (`sk_test_` → sandbox, sinon live), voir `src/saspay-config.js`.
+- La session est stockée dans `saspay_transaction_id` avec le préfixe `session:` (pas de migration MySQL, VARCHAR(100) suffit).
+- Vérification : `GET checkout-sessions/{id}/status/` → `transaction_id` → `payments/{id}/verify/` (montant, XAF). `SUCCESS` → `SUCCES` ; session `EXPIRED/CANCELLED` → `EXPIRE` ; transaction `FAILED` laisse la commande en attente (le client peut réessayer sur la même page SasPay).
+- Pas d'`Idempotency-Key` sur les sessions : `/initier` relit la commande et réutilise `saspay_checkout_url` au lieu de créer une seconde session.
+- En checkout, un seul nom et un e-mail vide sont acceptés (e-mail de repli `client-<ref>@<hôte du site>`).
+- Bug corrigé : `initiatePayment` recevait la commande sans `reference` → `return_url` valait `/?paiement=undefined`.
+- Non vérifié : SasPay n'a jamais confirmé XAF/CM sur la page hébergée (exemples en XOF/BJ) ; à valider par un premier paiement sandbox.
+- Différence voulue avec CSW-Arcade : CSW ne contrôle ni montant ni devise et crédite sur simple statut ; ici le lien PDF n'est donné qu'après vérification montant + XAF.
+
+## Parcours (SoftPay, `SASPAY_METHODE=softpay`)
+1. Navigateur `POST /api/paiement/initier` (`src/routes/paiement.js`) avec `requestId` UUID (idempotence) → commande `EN_ATTENTE` (Firestore sur Netlify, MySQL sur Hostinger).
+2. Serveur appelle SasPay `POST payments/softpay/` (`src/services/saspay.js`), `Idempotency-Key = requestId`, réseau `mtn_cm` / `orange_cm`, montant chaîne `"2000.00"`, `return_url = /?paiement=REF`.
+3. Si `checkout_url` : redirection ; sinon le navigateur interroge `GET /api/paiement/statut` toutes les 4 s (180 s max).
+4. `/statut` → `commandes.obtenir()` vérifie auprès de SasPay (`payments/{id}/verify/`, limité à 1 appel / 4 s par `claimSasPayVerification`), contrôle id, `XAF`, `requested_amount`, puis `SUCCESS→SUCCES`, `FAILED→ECHEC`, `CANCELLED→EXPIRE`. Le jeton de téléchargement (72 h, 5 téléchargements) n'est créé qu'à `SUCCES`.
+5. Webhook facultatif (`SASPAY_SECRET_WEBHOOK`) : HMAC-SHA256 sur `timestamp.corps`, tolérance 300 s, re-vérification SasPay ; `transaction.cancelled` acquitté (204) sans effet.
+
+## Conformité à la doc SasPay (vérifiée le 14 déc.)
+Statuts `PENDING/SUCCESS/FAILED/CANCELLED` (CANCELLED « jamais atteint » actuellement), aucun délai d'expiration documenté, réseaux `mtn_cm`/`orange_cm` actifs, en-têtes `X-Webhook-Signature/Timestamp/Event`.
+
+## Reprise d'un paiement en attente (14 déc.)
+`public/js/app.js` garde `pma_en_cours` ({reference, date}, 24 h) dans `localStorage` tant que le statut n'est pas final ; au rechargement, un bandeau « Vérifier mon paiement » relance `verifierCommande`. Effacé à `SUCCES`/`ECHEC`. Évite qu'un client qui valide l'USSD perde sa référence et paie deux fois.
+
+## Reste à faire (hors code)
+- Parcours sandbox réel MTN + Orange avec une clé `sk_test_` (voir `DEPLOIEMENT.md` §3).
+- Passage en live : nouvelle clé live (l'ancienne a été exposée, à révoquer), `SASPAY_URL_BASE=https://api.saspay.me/api/v1`.

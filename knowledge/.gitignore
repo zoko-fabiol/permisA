@@ -1,0 +1,7 @@
+# Régénérés par « node knowledge/build-graph.mjs »
+.cache/
+knowledge-graph.json
+knowledge-graph.data.js
+notes/.obsidian/
+# Au cas où le .gitignore racine exclut *.json
+!config.json

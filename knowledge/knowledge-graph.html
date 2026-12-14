@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CSW-Arcade · graphe de connaissances</title>
+<style>
+  :root {
+    --bg: #0b0c10; --panel: #12141a; --relief: #1a1d25; --line: #262a35; --t1: #eef0f6; --t2: #aeb4c2; --t3: #7c8394; --accent: #3ddbe8;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f3f4f7; --panel: #ffffff; --relief: #eceef3; --line: #d9dce4; --t1: #15171c; --t2: #4b5262; --t3: #7a8191; --accent: #0e9fb0; color-scheme: light; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--t1); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  body { display: grid; grid-template-columns: 240px 1fr auto; grid-template-rows: 56px 1fr; height: 100vh; overflow: hidden; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+  header .meta { color: var(--t3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search { position: relative; flex: 0 1 380px; margin-left: auto; }
+  .search input { width: 100%; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--relief); color: var(--t1); padding: 0 12px; font: inherit; outline: none; }
+  .search input:focus { border-color: var(--accent); }
+  .results { position: absolute; top: 40px; left: 0; right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.35); max-height: 320px; overflow: auto; z-index: 5; }
+  .results[hidden] { display: none; }
+  .results button { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; background: none; color: var(--t1); padding: 8px 12px; text-align: left; cursor: pointer; font: inherit; }
+  .results button:hover, .results button.on { background: var(--relief); }
+  .results small { color: var(--t3); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+  aside.filters { border-right: 1px solid var(--line); background: var(--panel); padding: 14px; overflow: auto; }
+  aside.filters h2, #panel h2.sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); margin: 14px 0 6px; font-weight: 600; }
+  aside.filters h2:first-child { margin-top: 0; }
+  .cat { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; user-select: none; }
+  .cat:hover { background: var(--relief); }
+  .cat input { display: none; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .cat .n { margin-left: auto; color: var(--t3); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .cat.off { opacity: .4; }
+  .hint { color: var(--t3); font-size: 12px; margin-top: 16px; }
+  .btn { height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--relief); color: var(--t1); padding: 0 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .btn:hover { border-color: var(--accent); }
+  main { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; white-space: nowrap; display: none; }
+  #panel { width: 380px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 16px 18px 28px; }
+  #panel[hidden] { display: none; }
+  #panel .top { display: flex; align-items: flex-start; gap: 8px; }
+  #panel h3 { margin: 0; font-size: 18px; line-height: 1.25; word-break: break-word; flex: 1; }
+  #panel .chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--relief); font-size: 12px; color: var(--t2); margin: 8px 6px 0 0; }
+  #panel .path { color: var(--t3); font-size: 12px; margin-top: 6px; word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+  #panel .desc { color: var(--t2); margin-top: 10px; }
+  #panel ul { list-style: none; padding: 0; margin: 0; }
+  .ln { color: var(--t1); text-decoration: none; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  #panel li { padding: 3px 0; }
+  .ln:hover, .md a:hover { color: var(--accent); text-decoration: underline; }
+  #panel .md ul, #panel .md ol { list-style: disc; padding-left: 18px; }
+  #panel .md ol { list-style: decimal; }
+  #panel li small { color: var(--t3); margin-left: 6px; }
+  .md { color: var(--t2); margin-top: 8px; }
+  .md h1 { display: none; }
+  .md h2, .md h3 { font-size: 14px; color: var(--t1); margin: 14px 0 4px; }
+  .md p { margin: 6px 0; }
+  .md ul, .md ol { padding-left: 18px; margin: 6px 0; }
+  .md li { padding: 2px 0; }
+  .md code, #panel code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--relief); padding: 1px 5px; border-radius: 5px; }
+  .md a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .empty[hidden] { display: none; }
+  .empty { color: var(--t3); text-align: center; position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; }
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; grid-template-rows: 56px auto 1fr; } aside.filters { display: none; } #panel { position: fixed; inset: auto 0 0 0; width: auto; max-height: 55vh; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CSW-Arcade · graphe</h1>
+  <span class="meta" id="meta">Chargement…</span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Chercher un fichier, une fonction, une note… ( / )" autocomplete="off" />
+    <div class="results" id="results" hidden></div>
+  </div>
+</header>
+<aside class="filters">
+  <h2>Catégories</h2>
+  <div id="cats"></div>
+  <h2>Affichage</h2>
+  <label class="cat"><input type="checkbox" id="labels" checked /><span>Noms des fichiers</span></label>
+  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">
+    <button class="btn" id="fit">Tout voir</button>
+    <button class="btn" id="relayout">Réorganiser</button>
+  </div>
+  <p class="hint">Clic : détails et voisins · glisser : déplacer (le nœud reste en place) · double-clic : le libérer · molette : zoom · Échap : désélectionner.</p>
+  <p class="hint">Mise à jour : <code>node knowledge/build-graph.mjs</code> puis recharger la page.</p>
+</aside>
+<main>
+  <canvas id="c"></canvas>
+  <div id="tip"></div>
+  <div class="empty" id="empty" hidden>Données introuvables. Lancez <code>node knowledge/build-graph.mjs</code>.</div>
+</main>
+<section id="panel" hidden></section>
+
+<script src="knowledge-graph.data.js"></script>
+<script>
+(() => {
+  const CATS = {
+    app: { label: 'Application', color: '#f7b538' },
+    composant: { label: 'Composants', color: '#3ddbe8' },
+    service: { label: 'Services', color: '#8b7cf6' },
+    hook: { label: 'Hooks', color: '#34d399' },
+    utilitaire: { label: 'Utilitaires', color: '#94a3b8' },
+    donnees: { label: 'Données', color: '#a8a29e' },
+    serveur: { label: 'Serveur local', color: '#fb923c' },
+    worker: { label: 'Worker Cloudflare', color: '#f472b6' },
+    scene: { label: 'Pages de jeu', color: '#facc15' },
+    tests: { label: 'Tests', color: '#2dd4bf' },
+    message: { label: 'Messages', color: '#e879f9', off: true },
+    fonction: { label: 'Fonctions exportées', color: '#60a5fa', off: true },
+    paquet: { label: 'Paquets externes', color: '#64748b', off: true },
+    decision: { label: 'Décisions', color: '#ff6b6b' },
+    regle: { label: 'Règles', color: '#ffd166' },
+    bug: { label: 'Bugs résolus', color: '#ef4444' },
+    note: { label: 'Notes', color: '#e2e8f0' },
+  };
+  const NOTE_CATS = new Set(['decision', 'regle', 'bug', 'note']);
+  const EDGE_COLOR = { importe: 'rgba(148,163,184,.28)', définit: 'rgba(96,165,250,.35)', envoie: 'rgba(232,121,249,.45)', reçoit: 'rgba(232,121,249,.45)', concerne: 'rgba(255,107,107,.5)', lien: 'rgba(255,209,102,.6)' };
+  const POS_KEY = 'kg-positions-v1';
+  const OFF_KEY = 'kg-filtres-v1';
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('c');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  const view = { x: 0, y: 0, k: 1 };
+  let data, nodes = [], byId = new Map(), edges = [], visible = [], visEdges = [];
+  let selected = null, hover = null, matches = null, alpha = 1, dragging = null, panning = null, moved = false;
+
+  const load = async () => {
+    if (window.__KG__) return window.__KG__;
+    const r = await fetch('knowledge-graph.json');
+    return r.json();
+  };
+
+  load().then(init).catch(() => { $('empty').hidden = false; $('meta').textContent = ''; });
+
+  function init(g) {
+    data = g;
+    const saved = JSON.parse(localStorage.getItem(POS_KEY) || '{}');
+    const groups = [...new Set(g.nodes.map((n) => n.group || n.cat))];
+    nodes = g.nodes.map((n) => {
+      const gi = groups.indexOf(n.group || n.cat);
+      const a = (gi / groups.length) * Math.PI * 2;
+      const p = saved[n.id];
+      return {
+        ...n,
+        x: p ? p[0] : Math.cos(a) * 420 + (Math.random() - 0.5) * 120,
+        y: p ? p[1] : Math.sin(a) * 420 + (Math.random() - 0.5) * 120,
+        fixed: Boolean(p && p[2]),
+        note: NOTE_CATS.has(n.cat),
+        vx: 0, vy: 0,
+        r: NOTE_CATS.has(n.cat) ? 9 : n.cat === 'message' ? 4 : n.cat === 'fonction' ? 3.2 : n.cat === 'paquet' ? 6 : Math.max(4, Math.min(16, Math.sqrt(n.lines || 40) * 0.42)),
+        out: [], inn: [],
+      };
+    });
+    byId = new Map(nodes.map((n) => [n.id, n]));
+    edges = g.edges.map((e) => ({ ...e, s: byId.get(e.source), t: byId.get(e.target) })).filter((e) => e.s && e.t);
+    for (const e of edges) { e.s.out.push(e); e.t.inn.push(e); }
+    const counts = g.meta?.compte || {};
+    for (const [c, label] of Object.entries(g.meta?.libelles || {})) if (CATS[c]) CATS[c].label = label;
+    if (g.meta?.projet) { document.title = `${g.meta.projet} · graphe de connaissances`; document.querySelector('header h1').textContent = `${g.meta.projet} · graphe`; }
+    $('meta').textContent = `${nodes.length} nœuds · ${edges.length} liens · généré le ${new Date(g.meta?.genere || Date.now()).toLocaleString('fr-FR')}`;
+    const off = new Set(JSON.parse(localStorage.getItem(OFF_KEY) || 'null') || Object.keys(CATS).filter((c) => CATS[c].off));
+    $('cats').innerHTML = Object.entries(CATS)
+      .filter(([c]) => counts[c])
+      .map(([c, v]) => `<label class="cat${off.has(c) ? ' off' : ''}" data-c="${c}"><input type="checkbox" ${off.has(c) ? '' : 'checked'} /><span class="dot" style="background:${v.color}"></span><span>${v.label}</span><span class="n">${counts[c]}</span></label>`)
+      .join('');
+    $('cats').addEventListener('change', (ev) => {
+      const lab = ev.target.closest('.cat');
+      lab.classList.toggle('off', !ev.target.checked);
+      saveFilters();
+      refresh(true);
+    });
+    $('labels').addEventListener('change', draw);
+    $('fit').addEventListener('click', fit);
+    $('relayout').addEventListener('click', () => {
+      localStorage.removeItem(POS_KEY);
+      for (const n of nodes) { n.fixed = false; n.x = (Math.random() - 0.5) * 900; n.y = (Math.random() - 0.5) * 900; }
+      refresh(true);
+      setTimeout(fit, 900);
+    });
+    resize();
+    refresh(true);
+    if (!Object.keys(saved).length) setTimeout(fit, 1200); else fit();
+    requestAnimationFrame(loop);
+  }
+
+  const activeCats = () => new Set([...document.querySelectorAll('#cats .cat')].filter((l) => !l.classList.contains('off')).map((l) => l.dataset.c));
+  const saveFilters = () => localStorage.setItem(OFF_KEY, JSON.stringify([...document.querySelectorAll('#cats .cat.off')].map((l) => l.dataset.c)));
+
+  function refresh(reheat) {
+    const cats = activeCats();
+    visible = nodes.filter((n) => cats.has(n.cat));
+    const vis = new Set(visible);
+    visEdges = edges.filter((e) => vis.has(e.s) && vis.has(e.t));
+    if (reheat) alpha = Math.max(alpha, 0.6);
+    draw();
+  }
+
+  /* ---------------------------------------------------------------- simulation */
+  function tick() {
+    const n = visible.length;
+    const groupC = new Map();
+    for (const a of visible) {
+      const key = a.group || a.cat;
+      const g = groupC.get(key) || groupC.set(key, { x: 0, y: 0, n: 0 }).get(key);
+      g.x += a.x; g.y += a.y; g.n++;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = visible[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = visible[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d2 = dx * dx + dy * dy;
+        if (d2 > 250000) continue;
+        if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
+        // Les notes portent un titre long : on leur laisse plus de place pour que les étiquettes ne se chevauchent pas
+        const min = a.r + b.r + 6 + (a.note && b.note ? 70 : a.note || b.note ? 18 : 0);
+        const f = (900 / d2) * alpha + (d2 < min * min ? (min - Math.sqrt(d2)) * 0.3 : 0);
+        const d = Math.sqrt(d2);
+        const fx = (dx / d) * f, fy = (dy / d) * f;
+        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+      }
+    }
+    for (const e of visEdges) {
+      const rest = e.kind === 'définit' ? 22 : e.kind === 'concerne' ? 110 : 70;
+      const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const k = (e.kind === 'importe' ? 0.012 : 0.03) * alpha;
+      const f = (d - rest) * k;
+      const fx = (dx / d) * f, fy = (dy / d) * f;
+      e.s.vx += fx; e.s.vy += fy; e.t.vx -= fx; e.t.vy -= fy;
+    }
+    for (const a of visible) {
+      const g = groupC.get(a.group || a.cat);
+      if (g.n > 1) { a.vx += (g.x / g.n - a.x) * 0.006 * alpha; a.vy += (g.y / g.n - a.y) * 0.006 * alpha; }
+      a.vx -= a.x * 0.0015 * alpha; a.vy -= a.y * 0.0015 * alpha;
+      if (a.fixed || a === dragging) { a.vx = a.vy = 0; continue; }
+      a.vx *= 0.6; a.vy *= 0.6;
+      a.x += Math.max(-30, Math.min(30, a.vx));
+      a.y += Math.max(-30, Math.min(30, a.vy));
+    }
+    alpha *= 0.985;
+  }
+
+  let savedAt = 0;
+  function loop() {
+    if (alpha > 0.02) {
+      tick(); tick();
+      draw();
+      if (alpha <= 0.03 && Date.now() - savedAt > 1000) { savePositions(); savedAt = Date.now(); }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function savePositions() {
+    const out = {};
+    for (const n of nodes) out[n.id] = [Math.round(n.x), Math.round(n.y), n.fixed ? 1 : 0];
+    localStorage.setItem(POS_KEY, JSON.stringify(out));
+  }
+
+  /* ------------------------------------------------------------------- dessin */
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function neighbours(n) {
+    const s = new Set([n]);
+    for (const e of n.out) s.add(e.t);
+    for (const e of n.inn) s.add(e.s);
+    return s;
+  }
+
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.translate(W / 2 + view.x, H / 2 + view.y);
+    ctx.scale(view.k, view.k);
+    const focus = selected ? neighbours(selected) : null;
+    const lit = (n) => (focus ? focus.has(n) : matches ? matches.has(n) : true);
+    const t1 = css('--t1'), t3 = css('--t3'), bg = css('--bg');
+
+    for (const e of visEdges) {
+      const on = focus ? (e.s === selected || e.t === selected) : true;
+      ctx.globalAlpha = focus && !on ? 0.05 : matches && !(matches.has(e.s) && matches.has(e.t)) ? 0.06 : 1;
+      ctx.strokeStyle = EDGE_COLOR[e.kind] || EDGE_COLOR.importe;
+      ctx.lineWidth = (on && focus ? 1.6 : 0.8) / Math.sqrt(view.k);
+      ctx.setLineDash(e.kind === 'concerne' ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(e.s.x, e.s.y); ctx.lineTo(e.t.x, e.t.y); ctx.stroke();
+      if (on && focus) arrow(e);
+    }
+    ctx.setLineDash([]);
+    for (const n of visible) {
+      ctx.globalAlpha = lit(n) ? 1 : 0.12;
+      ctx.fillStyle = CATS[n.cat]?.color || '#999';
+      ctx.beginPath();
+      if (NOTE_CATS.has(n.cat)) { ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(Math.PI / 4); ctx.rect(-n.r * 0.8, -n.r * 0.8, n.r * 1.6, n.r * 1.6); ctx.restore(); }
+      else if (n.cat === 'message') ctx.rect(n.x - n.r, n.y - n.r, n.r * 2, n.r * 2);
+      else ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (n === selected || n === hover) { ctx.lineWidth = 2.5 / view.k; ctx.strokeStyle = t1; ctx.stroke(); }
+      if (n.fixed) { ctx.lineWidth = 1 / view.k; ctx.strokeStyle = bg; ctx.stroke(); }
+    }
+    const showLabels = $('labels').checked;
+    ctx.textBaseline = 'middle';
+    for (const n of visible) {
+      const important = NOTE_CATS.has(n.cat) || n.cat === 'app' || n.cat === 'scene' || n.r >= 11;
+      const near = focus ? focus.has(n) : matches ? matches.has(n) : false;
+      if (!(near || n === hover || (showLabels && (important || view.k > 1.1) && n.cat !== 'fonction' && n.cat !== 'message') || (view.k > 2.2))) continue;
+      if (!lit(n) && n !== hover) continue;
+      const size = (NOTE_CATS.has(n.cat) ? 13 : 11) / Math.sqrt(view.k);
+      ctx.font = `${NOTE_CATS.has(n.cat) ? 600 : 400} ${size}px system-ui, sans-serif`;
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 3 / view.k; ctx.strokeStyle = bg; ctx.strokeText(n.label, n.x + n.r + 4, n.y);
+      ctx.fillStyle = near || n === hover ? t1 : t3; ctx.fillText(n.label, n.x + n.r + 4, n.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function arrow(e) {
+    const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1;
+    const x = e.t.x - (dx / d) * (e.t.r + 3), y = e.t.y - (dy / d) * (e.t.r + 3), s = 6 / Math.sqrt(view.k);
+    const a = Math.atan2(dy, dx);
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x - s * Math.cos(a - 0.45), y - s * Math.sin(a - 0.45));
+    ctx.lineTo(x - s * Math.cos(a + 0.45), y - s * Math.sin(a + 0.45));
+    ctx.fill();
+  }
+
+  /* -------------------------------------------------------------- interaction */
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    DPR = window.devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    draw();
+  }
+  window.addEventListener('resize', resize);
+
+  const toWorld = (cx, cy) => ({ x: (cx - W / 2 - view.x) / view.k, y: (cy - H / 2 - view.y) / view.k });
+  function pick(cx, cy) {
+    const p = toWorld(cx, cy);
+    let best = null, bd = Infinity;
+    for (const n of visible) {
+      const d = Math.hypot(n.x - p.x, n.y - p.y);
+      if (d < Math.max(n.r + 3, 7 / view.k) && d < bd) { best = n; bd = d; }
+    }
+    return best;
+  }
+  const local = (ev) => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+
+  canvas.addEventListener('mousedown', (ev) => {
+    const [cx, cy] = local(ev);
+    const n = pick(cx, cy);
+    moved = false;
+    if (n) dragging = n; else panning = { x: cx - view.x, y: cy - view.y };
+    canvas.classList.add('drag');
+  });
+  window.addEventListener('mousemove', (ev) => {
+    const [cx, cy] = local(ev);
+    if (dragging) {
+      const p = toWorld(cx, cy);
+      dragging.x = p.x; dragging.y = p.y; moved = true;
+      alpha = Math.max(alpha, 0.25); draw();
+    } else if (panning) {
+      view.x = cx - panning.x; view.y = cy - panning.y; moved = true; draw();
+    } else if (ev.target === canvas) {
+      const n = pick(cx, cy);
+      if (n !== hover) { hover = n; draw(); }
+      const tip = $('tip');
+      if (n) { tip.style.display = 'block'; tip.textContent = `${n.label} · ${CATS[n.cat]?.label || n.cat}`; tip.style.left = `${cx + 14}px`; tip.style.top = `${cy + 10}px`; }
+      else tip.style.display = 'none';
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (dragging && moved) { dragging.fixed = true; savePositions(); }
+    else if (dragging && !moved) select(dragging);
+    else if (panning && !moved) select(null);
+    dragging = null; panning = null;
+    canvas.classList.remove('drag');
+  });
+  canvas.addEventListener('dblclick', (ev) => {
+    const n = pick(...local(ev));
+    if (n) { n.fixed = false; alpha = Math.max(alpha, 0.3); savePositions(); }
+  });
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const [cx, cy] = local(ev);
+    const before = toWorld(cx, cy);
+    view.k = Math.max(0.15, Math.min(6, view.k * Math.exp(-ev.deltaY * 0.0015)));
+    view.x = cx - W / 2 - before.x * view.k;
+    view.y = cy - H / 2 - before.y * view.k;
+    draw();
+  }, { passive: false });
+
+  function fit() {
+    if (!visible.length) return;
+    const xs = visible.map((n) => n.x), ys = visible.map((n) => n.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    view.k = Math.max(0.15, Math.min(2.5, 0.9 * Math.min(W / (maxX - minX + 80), H / (maxY - minY + 80))));
+    view.x = -((minX + maxX) / 2) * view.k;
+    view.y = -((minY + maxY) / 2) * view.k;
+    draw();
+  }
+  function centerOn(n) {
+    view.k = Math.max(view.k, 1.2);
+    view.x = -n.x * view.k; view.y = -n.y * view.k;
+  }
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === '/' && document.activeElement !== $('q')) { ev.preventDefault(); $('q').focus(); }
+    else if (ev.key === 'Escape') { if (document.activeElement === $('q')) { $('q').value = ''; search(''); $('q').blur(); } else select(null); }
+  });
+
+  /* ------------------------------------------------------------------ recherche */
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  let resIdx = 0, resList = [];
+  function search(q) {
+    const t = norm(q.trim());
+    const box = $('results');
+    if (!t) { matches = null; box.hidden = true; draw(); return; }
+    const scored = [];
+    for (const n of nodes) {
+      const hay = norm(`${n.label} ${n.path || ''} ${n.desc || ''} ${(n.tags || []).join(' ')} ${n.cat === 'note' || NOTE_CATS.has(n.cat) ? n.body || '' : ''}`);
+      const i = hay.indexOf(t);
+      if (i < 0) continue;
+      const lab = norm(n.label).indexOf(t);
+      // Fichiers et notes avant les fonctions et messages, à pertinence égale
+      const minor = n.cat === 'fonction' || n.cat === 'message' || n.cat === 'paquet' ? 0.5 : 0;
+      scored.push([n, (lab === 0 ? 0 : lab > 0 ? 1 : 2) + minor]);
+    }
+    scored.sort((a, b) => a[1] - b[1] || a[0].label.length - b[0].label.length);
+    resList = scored.slice(0, 12).map((s) => s[0]);
+    matches = new Set(scored.map((s) => s[0]));
+    resIdx = 0;
+    box.innerHTML = resList.length
+      ? resList.map((n, i) => `<button data-i="${i}" class="${i === 0 ? 'on' : ''}"><span class="dot" style="background:${CATS[n.cat]?.color}"></span>${esc(n.label)}<small>${esc(n.path || CATS[n.cat]?.label || '')}</small></button>`).join('')
+      : '<button disabled>Aucun résultat</button>';
+    box.hidden = false;
+    draw();
+  }
+  $('q').addEventListener('input', (ev) => search(ev.target.value));
+  $('q').addEventListener('keydown', (ev) => {
+    if (!resList.length) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      resIdx = (resIdx + (ev.key === 'ArrowDown' ? 1 : resList.length - 1)) % resList.length;
+      [...$('results').children].forEach((b, i) => b.classList.toggle('on', i === resIdx));
+    } else if (ev.key === 'Enter') { ev.preventDefault(); goTo(resList[resIdx]); }
+  });
+  $('results').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-i]');
+    if (b) goTo(resList[Number(b.dataset.i)]);
+  });
+  $('q').addEventListener('blur', () => setTimeout(() => ($('results').hidden = true), 150));
+  $('q').addEventListener('focus', () => { if (resList.length && $('q').value) $('results').hidden = false; });
+
+  function goTo(n) {
+    if (!n) return;
+    const lab = document.querySelector(`#cats .cat[data-c="${n.cat}"]`);
+    const shown = lab?.classList.contains('off');
+    if (shown) { lab.classList.remove('off'); lab.querySelector('input').checked = true; saveFilters(); refresh(true); }
+    $('results').hidden = true;
+    select(n);
+    // Le panneau qui s'ouvre réduit le canevas, et une catégorie réaffichée fait bouger le graphe : recentrer ensuite
+    requestAnimationFrame(() => { centerOn(n); draw(); });
+    if (shown) setTimeout(() => { if (selected === n) { centerOn(n); draw(); } }, 900);
+  }
+
+  /* ---------------------------------------------------------------- panneau */
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function link(n, extra = '') {
+    return `<li><a class="ln" data-go="${esc(n.id)}"><span class="dot" style="background:${CATS[n.cat]?.color}"></span>${esc(n.label)}</a>${extra ? `<small>${esc(extra)}</small>` : ''}</li>`;
+  }
+  function list(title, items) {
+    return items.length ? `<h2 class="sec">${title} · ${items.length}</h2><ul>${items.join('')}</ul>` : '';
+  }
+  function markdown(src) {
+    const inline = (t) => esc(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[\[([^\]|#]+)(?:[#|]([^\]]*))?\]\]/g, (_, id, txt) => {
+        const target = byId.get(`note:${id.trim()}`) || byId.get(id.trim());
+        return target ? `<a data-go="${esc(target.id)}">${esc(txt || target.label)}</a>` : esc(txt || id);
+      });
+    const out = [];
+    let listOpen = null;
+    for (const line of src.split(/\r?\n/)) {
+      const li = /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
+      const h = /^(#{1,3})\s+(.*)$/.exec(line);
+      if (li) {
+        const kind = /^\s*\d+\./.test(line) ? 'ol' : 'ul';
+        if (listOpen !== kind) { if (listOpen) out.push(`</${listOpen}>`); out.push(`<${kind}>`); listOpen = kind; }
+        out.push(`<li>${inline(li[1])}</li>`);
+        continue;
+      }
+      if (/^\s{2,}\S/.test(line) && listOpen) { out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, ` ${inline(line.trim())}</li>`); continue; }
+      if (listOpen) { out.push(`</${listOpen}>`); listOpen = null; }
+      if (h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+      else if (line.trim()) {
+        const last = out[out.length - 1];
+        if (last && last.startsWith('<p>')) out[out.length - 1] = last.replace(/<\/p>$/, ` ${inline(line.trim())}</p>`);
+        else out.push(`<p>${inline(line.trim())}</p>`);
+      } else out.push('');
+    }
+    if (listOpen) out.push(`</${listOpen}>`);
+    return out.join('\n');
+  }
+
+  function select(n) {
+    selected = n;
+    const panel = $('panel');
+    if (!n) { panel.hidden = true; draw(); requestAnimationFrame(resize); return; }
+    const outBy = (kind) => n.out.filter((e) => e.kind === kind).map((e) => e.t);
+    const inBy = (kind) => n.inn.filter((e) => e.kind === kind).map((e) => e.s);
+    const sortL = (arr) => arr.sort((a, b) => a.label.localeCompare(b.label));
+    let html = `<div class="top"><h3>${esc(n.label)}</h3><button class="btn" id="close" title="Fermer (Échap)">✕</button></div>`;
+    html += `<span class="chip"><span class="dot" style="background:${CATS[n.cat]?.color}"></span>${esc(CATS[n.cat]?.label || n.cat)}</span>`;
+    if (n.lines) html += `<span class="chip">${n.lines} lignes</span>`;
+    if (n.kind) html += `<span class="chip">${esc(n.kind)}</span>`;
+    if (n.date) html += `<span class="chip">${esc(n.date)}</span>`;
+    for (const t of n.tags || []) html += `<span class="chip">#${esc(t)}</span>`;
+    if (n.path) html += `<div class="path">${esc(n.path)}</div>`;
+    if (NOTE_CATS.has(n.cat)) {
+      html += `<div class="md">${markdown(n.body || '')}</div>`;
+      html += list('Fichiers concernés', sortL(outBy('concerne')).map((t) => link(t, t.path)));
+      html += list('Notes liées', sortL([...outBy('lien'), ...inBy('lien')]).map((t) => link(t)));
+    } else if (n.cat === 'message') {
+      html += `<p class="desc">Message échangé entre fichiers (postMessage ou événement netplay).</p>`;
+      html += list('Envoyé par', sortL(inBy('envoie')).map((t) => link(t, t.path)));
+      html += list('Reçu par', sortL(outBy('reçoit')).map((t) => link(t, t.path)));
+    } else if (n.cat === 'fonction') {
+      const mod = byId.get(n.path);
+      if (mod) html += list('Fichier', [link(mod, mod.path)]);
+    } else {
+      if (n.desc) html += `<p class="desc">${esc(n.desc)}</p>`;
+      html += list('Notes', sortL(inBy('concerne')).map((t) => link(t, CATS[t.cat]?.label)));
+      html += list('Exporte', outBy('définit').map((t) => link(t, t.kind)));
+      html += list('Importe', sortL(outBy('importe')).map((t) => link(t, t.path || '')));
+      html += list('Importé par', sortL(inBy('importe')).map((t) => link(t, t.path || '')));
+      html += list('Messages envoyés', sortL(outBy('envoie')).map((t) => link(t)));
+      html += list('Messages reçus', sortL(inBy('reçoit')).map((t) => link(t)));
+    }
+    panel.innerHTML = html;
+    panel.hidden = false;
+    $('close').addEventListener('click', () => select(null));
+    requestAnimationFrame(resize);
+  }
+  $('panel').addEventListener('click', (ev) => {
+    const a = ev.target.closest('[data-go]');
+    if (a) goTo(byId.get(a.dataset.go));
+  });
+})();
+</script>
+</body>
+</html>
