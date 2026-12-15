@@ -96,16 +96,18 @@
   function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); majSimulation(); }
 
   /* ---------- Simulation du paiement (administrateur connecté seulement) ----------
-     Vérifiée une seule fois, au premier paiement : un client reçoit 401 et ne
-     voit jamais le bouton. */
-  let csrfAdmin, verificationAdmin = null;
+     Vérifiée à chaque nouvelle commande tant que l'admin n'est pas reconnu
+     (connexion possible dans un autre onglet après le chargement de la page) :
+     un client reçoit 401 et ne voit jamais le bouton. */
+  let csrfAdmin = null, referenceVerifiee = null;
   function majSimulation() {
     $$("[data-simuler]", modale).forEach(b => b.hidden = !csrfAdmin || !referenceCourante);
-    if (!referenceCourante || verificationAdmin) return;
-    verificationAdmin = fetch("/admin/essai", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    if (!referenceCourante || csrfAdmin || referenceVerifiee === referenceCourante) return;
+    referenceVerifiee = referenceCourante;
+    fetch("/admin/essai", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(r => r.ok ? r.json() : null)
-      .then(d => { csrfAdmin = d && d.csrf ? d.csrf : null; if (csrfAdmin) majSimulation(); })
-      .catch(() => { csrfAdmin = null; });
+      .then(d => { if (d && d.csrf) { csrfAdmin = d.csrf; majSimulation(); } })
+      .catch(() => {});
   }
   $$("[data-simuler]", modale).forEach(b => b.addEventListener("click", async () => {
     if (!csrfAdmin || !referenceCourante) return;
