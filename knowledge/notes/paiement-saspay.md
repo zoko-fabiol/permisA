@@ -48,7 +48,7 @@ Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (so
 
 ## Validation manuelle (admin, 15 déc.)
 Bouton « Valider le paiement » dans `/admin` sur toute commande EN_ATTENTE, ECHEC ou EXPIRE (route `POST /admin/commandes/:ref/valider`, session admin + CSRF, `repository.validateManually`). Passe la commande en SUCCES avec un lien 72 h affiché à l'admin ; la page client encore en attente affiche le téléchargement d'elle-même. Usage : essais sans argent sur le compte, paiements reçus hors SasPay (WhatsApp). Volontairement pas de bouton public : il donnerait le PDF gratuitement. Ces ventes comptent dans le total admin (Firestore : champ `valide_manuellement: true`).
-Aussi sur la page d'achat : bouton « Simuler le paiement (admin) » dans la fenêtre (attente et échec), visible seulement si l'admin est connecté dans le même navigateur. Au premier paiement, la page appelle `GET /admin/essai` (401 pour un client, sinon jeton CSRF), puis `POST /admin/commandes/:ref/simuler` avec l'en-tête `x-csrf-token`. Vérification faite une seule fois et seulement au paiement, pour ne pas ajouter un appel de fonction Netlify à chaque visite.
+Bouton « Simuler le paiement » sur la page d'achat, dans la fenêtre (attente et échec), visible de TOUS dès qu'une référence existe. Décision de l'utilisateur (15 déc.) : pas de connexion admin requise (la version réservée à l'admin a été retirée, trop contraignante). Contrôlé par `SIMULATION_PAIEMENT` (actif si vide, `non` le coupe), exposé par `/api/config` (`simulation`), route `POST /api/paiement/simuler` `{reference}` → `commandes.simuler` → `repository.validateManually`. **Tant qu'il est actif, n'importe qui obtient le PDF sans payer : mettre `SIMULATION_PAIEMENT=non` sur Netlify avant d'ouvrir la vente.**
 
 ## Bug : connexion admin en 500 sur Netlify (15 déc.)
 Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est survenue. », même avec un mauvais jeton. Deux causes liées à serverless-http (`netlify/functions/api.mjs`) :
@@ -57,5 +57,6 @@ Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est 
 Test de non-régression : `src/routes/admin-netlify.test.js` rejoue les événements Netlify (formulaire en base64).
 
 ## Reste à faire (hors code)
+- **Avant d'ouvrir la vente : `SIMULATION_PAIEMENT=non` sur Netlify, puis redéployer.**
 - Parcours sandbox réel MTN + Orange avec une clé `sk_test_` (voir `DEPLOIEMENT.md` §3).
 - Passage en live : nouvelle clé live (l'ancienne a été exposée, à révoquer), `SASPAY_URL_BASE=https://api.saspay.me/api/v1`.

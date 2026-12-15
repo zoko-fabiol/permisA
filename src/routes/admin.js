@@ -265,30 +265,5 @@ export function createAdminRouter({ config, repository, sessionStore }) {
     }
   });
 
-  // Simulation depuis la page d'achat : la page demande d'abord si un
-  // administrateur est connecté dans ce navigateur (jeton CSRF en retour),
-  // puis valide la commande en cours. Les clients reçoivent 401 et ne voient
-  // jamais le bouton.
-  router.get("/essai", (request, response) => {
-    response.set("Cache-Control", "no-store");
-    if (request.session.adminAuthenticated !== true) return response.status(401).json({ admin: false });
-    return response.json({ admin: true, csrf: csrfToken(request) });
-  });
-
-  router.post("/commandes/:reference/simuler", async (request, response, next) => {
-    response.set("Cache-Control", "no-store");
-    if (request.session.adminAuthenticated !== true) return response.status(401).json({ message: "Connexion administrateur requise." });
-    if (!validCsrf(request)) return response.status(403).json({ message: "Session administrateur expirée. Rechargez la page." });
-    const reference = request.params.reference;
-    if (!REFERENCE.test(reference)) return response.status(400).json({ message: "Référence invalide." });
-    try {
-      const lien = await validerCommande(reference);
-      if (!lien) return response.status(404).json({ message: "Commande introuvable ou déjà payée." });
-      return response.json({ reference, statut: "SUCCES", lienTelechargement: lien });
-    } catch (error) {
-      next(error);
-    }
-  });
-
   return router;
 }

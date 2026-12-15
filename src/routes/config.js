@@ -8,7 +8,8 @@ export function createConfigRouter(config) {
       prix: config.price,
       mode: config.paymentMode,
       methode: config.paymentMode === "saspay" ? config.saspay?.method || "softpay" : null,
-      whatsapp: config.sellerWhatsApp
+      whatsapp: config.sellerWhatsApp,
+      simulation: config.simulation === true
     });
   });
 

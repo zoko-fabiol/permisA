@@ -168,34 +168,3 @@ test("valide manuellement une commande non payée et donne le lien", async () =>
   assert.equal(alreadyPaid.status, 404);
   assert.match(alreadyPaid.text, /déjà payée/);
 });
-
-test("simulation depuis la page d'achat : réservée à l'administrateur connecté", async () => {
-  const { client, calls } = await setup();
-  const visitor = await client.get("/admin/essai");
-  assert.equal(visitor.status, 401);
-  assert.deepEqual(visitor.body, { admin: false });
-  const refused = await client.post("/admin/commandes/PMA-260101-FGHIJ/simuler");
-  assert.equal(refused.status, 401);
-  assert.equal(calls.validated, null);
-
-  const initial = await client.get("/admin");
-  await client.post("/admin/connexion").type("form").send({ _csrf: csrfFrom(initial), password: "admin-secret" });
-  const essai = await client.get("/admin/essai");
-  assert.equal(essai.status, 200);
-  assert.equal(essai.body.admin, true);
-  assert.match(essai.body.csrf, /^[a-f0-9]{64}$/);
-
-  const noCsrf = await client.post("/admin/commandes/PMA-260101-FGHIJ/simuler");
-  assert.equal(noCsrf.status, 403);
-  assert.equal(calls.validated, null);
-
-  const simulated = await client.post("/admin/commandes/PMA-260101-FGHIJ/simuler").set("x-csrf-token", essai.body.csrf);
-  assert.equal(simulated.status, 200);
-  assert.equal(simulated.body.statut, "SUCCES");
-  assert.equal(simulated.body.reference, "PMA-260101-FGHIJ");
-  assert.equal(simulated.body.lienTelechargement, `https://example.test/telecharger?t=${calls.validated.token}`);
-
-  const alreadyPaid = await client.post("/admin/commandes/PMA-260101-ABCDE/simuler").set("x-csrf-token", essai.body.csrf);
-  assert.equal(alreadyPaid.status, 404);
-  assert.match(alreadyPaid.body.message, /déjà payée/);
-});

@@ -95,26 +95,19 @@
   }
   function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); majSimulation(); }
 
-  /* ---------- Simulation du paiement (administrateur connecté seulement) ----------
-     Vérifiée à chaque nouvelle commande tant que l'admin n'est pas reconnu
-     (connexion possible dans un autre onglet après le chargement de la page) :
-     un client reçoit 401 et ne voit jamais le bouton. */
-  let csrfAdmin = null, referenceVerifiee = null;
+  /* ---------- Simulation du paiement (essais) ----------
+     Bouton visible dès qu'une commande existe, si le serveur l'autorise
+     (variable SIMULATION_PAIEMENT différente de « non »). */
   function majSimulation() {
-    $$("[data-simuler]", modale).forEach(b => b.hidden = !csrfAdmin || !referenceCourante);
-    if (!referenceCourante || csrfAdmin || referenceVerifiee === referenceCourante) return;
-    referenceVerifiee = referenceCourante;
-    fetch("/admin/essai", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d && d.csrf) { csrfAdmin = d.csrf; majSimulation(); } })
-      .catch(() => {});
+    $$("[data-simuler]", modale).forEach(b => b.hidden = !C.paiement.simulation || !referenceCourante);
   }
   $$("[data-simuler]", modale).forEach(b => b.addEventListener("click", async () => {
-    if (!csrfAdmin || !referenceCourante) return;
+    if (!C.paiement.simulation || !referenceCourante) return;
     b.disabled = true;
     try {
-      const r = await fetch("/admin/commandes/" + encodeURIComponent(referenceCourante) + "/simuler", {
-        method: "POST", credentials: "same-origin", headers: { "x-csrf-token": csrfAdmin, Accept: "application/json" }
+      const r = await fetch("/api/paiement/simuler", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ reference: referenceCourante })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || "Simulation impossible.");

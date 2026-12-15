@@ -5,7 +5,7 @@ import { createApp } from "../../server.js";
 import { loadConfig } from "../config.js";
 import { createCommandesService } from "../services/commandes.js";
 
-function createTestApp() {
+function createTestApp(extraConfig = {}) {
   const clock = { value: Date.now() };
   const records = new Map();
   const repository = {
@@ -30,13 +30,20 @@ function createTestApp() {
         jeton_expire_le: expiresAt
       });
       return true;
+    },
+    async validateManually(reference, token, expiresAt) {
+      const order = records.get(reference);
+      if (!order || order.statut === "SUCCES") return false;
+      Object.assign(order, { statut: "SUCCES", jeton_telechargement: token, jeton_expire_le: expiresAt });
+      return true;
     }
   };
   const config = {
     paymentMode: "demo",
     price: 2000,
     siteUrl: "https://livre.flashbb.live",
-    sellerWhatsApp: "237699000000"
+    sellerWhatsApp: "237699000000",
+    ...extraConfig
   };
   const commandes = createCommandesService(repository, config, () => clock.value);
   return { app: createApp({ config, commandes }), clock, records };
@@ -110,7 +117,8 @@ test("sert une configuration publique sans divulguer les secrets", async () => {
     prix: 2000,
     mode: "demo",
     methode: null,
-    whatsapp: "237699000000"
+    whatsapp: "237699000000",
+    simulation: false
   });
 });
 
@@ -309,4 +317,34 @@ test("initie SasPay avec idempotence puis livre uniquement après vérification 
     .query({ reference: first.body.reference });
   assert.equal(confirmed.body.statut, "SUCCES");
   assert.match(confirmed.body.lienTelechargement, /\/telecharger\?t=[a-f0-9]{64}$/);
+});
+
+test("simuler le paiement : bouton public si activé, refusé si SIMULATION_PAIEMENT=non", async () => {
+  const off = createTestApp({ simulation: false });
+  const offConfig = await request(off.app).get("/api/config");
+  assert.equal(offConfig.body.simulation, false);
+  const created = await request(off.app).post("/api/paiement/initier").send(commande("690000001"));
+  const refused = await request(off.app).post("/api/paiement/simuler").send({ reference: created.body.reference });
+  assert.equal(refused.status, 404);
+  assert.equal(off.records.get(created.body.reference).statut, "EN_ATTENTE");
+
+  const on = createTestApp({ simulation: true });
+  assert.equal((await request(on.app).get("/api/config")).body.simulation, true);
+  const order = await request(on.app).post("/api/paiement/initier").send(commande("690000002"));
+  const invalid = await request(on.app).post("/api/paiement/simuler").send({ reference: "nimporte-quoi" });
+  assert.equal(invalid.status, 400);
+
+  const simulated = await request(on.app).post("/api/paiement/simuler").send({ reference: order.body.reference });
+  assert.equal(simulated.status, 200);
+  assert.equal(simulated.body.statut, "SUCCES");
+  const token = on.records.get(order.body.reference).jeton_telechargement;
+  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.equal(simulated.body.lienTelechargement, `https://livre.flashbb.live/telecharger?t=${token}`);
+
+  const status = await request(on.app).get(`/api/paiement/statut?reference=${order.body.reference}`);
+  assert.equal(status.body.statut, "SUCCES");
+  assert.equal(status.body.lienTelechargement, simulated.body.lienTelechargement);
+
+  const again = await request(on.app).post("/api/paiement/simuler").send({ reference: order.body.reference });
+  assert.equal(again.status, 404);
 });

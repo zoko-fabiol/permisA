@@ -144,6 +144,29 @@ export function createPaymentRouter({ config, commandes, saspay = null, rateLimi
     }
   });
 
+  // Simulation ouverte à tous tant que SIMULATION_PAIEMENT n'est pas « non ».
+  router.post("/simuler", async (request, response, next) => {
+    if (config.simulation !== true) {
+      return response.status(404).json({ message: "La simulation du paiement est désactivée." });
+    }
+    const parsedReference = referenceSchema.safeParse(request.body?.reference);
+    if (!parsedReference.success) {
+      return response.status(400).json({ message: "Référence de commande invalide." });
+    }
+    try {
+      const order = await commandes.simuler(parsedReference.data);
+      if (!order) return response.status(404).json({ message: "Commande introuvable ou déjà payée." });
+      return response.set("Cache-Control", "no-store").json({
+        reference: order.reference,
+        statut: "SUCCES",
+        message: "Paiement simulé.",
+        lienTelechargement: downloadUrl(config, order.jeton_telechargement)
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.get("/statut", async (request, response, next) => {
     const parsedReference = referenceSchema.safeParse(request.query.reference);
     if (!parsedReference.success) {
