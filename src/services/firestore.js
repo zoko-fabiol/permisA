@@ -218,6 +218,18 @@ export function createFirestoreRepository(db) {
       });
     },
 
+    // Validation par l'administrateur (paiement reçu hors SasPay, ou essai).
+    async validateManually(reference, token, expiresAt) {
+      return db.runTransaction(async transaction => {
+        const orderRef = orders.doc(reference);
+        const snapshot = await transaction.get(orderRef);
+        if (!snapshot.exists || !["EN_ATTENTE", "ECHEC", "EXPIRE"].includes(snapshot.get("statut"))) return false;
+        applyOrderUpdate(transaction, orderRef, reference, "SUCCES", token, expiresAt);
+        transaction.update(orderRef, { nb_telechargements: 0, valide_manuellement: true });
+        return true;
+      });
+    },
+
     async saveSasPayPayment(reference, requestId, transactionId, checkoutUrl) {
       return db.runTransaction(async transaction => {
         const orderRef = orders.doc(reference);

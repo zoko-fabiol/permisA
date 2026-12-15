@@ -46,7 +46,7 @@ async function setup() {
     adminPasswordHash: await bcrypt.hash("admin-secret", 4),
     siteUrl: "https://example.test"
   };
-  const calls = { filters: null, renewed: null };
+  const calls = { filters: null, renewed: null, validated: null };
   const repository = {
     async listOrders(filters) {
       calls.filters = filters;
@@ -60,7 +60,21 @@ async function setup() {
         statut: "SUCCES",
         nb_telechargements: 1,
         cree_le: new Date("2026-01-01T10:00:00Z")
+      }, {
+        reference: "PMA-260101-FGHIJ",
+        nom: "Client test",
+        telephone: "690000000",
+        operateur: "orange",
+        montant: 1500,
+        devise: "XAF",
+        statut: "ECHEC",
+        nb_telechargements: 0,
+        cree_le: new Date("2026-01-01T11:00:00Z")
       }];
+    },
+    async validateManually(reference, token, expiresAt) {
+      calls.validated = { reference, token, expiresAt };
+      return reference === "PMA-260101-FGHIJ";
     },
     async getSalesSummary() {
       return { ventes: 1, total_fcfa: 1500 };
@@ -124,4 +138,33 @@ test("authentifie, filtre, échappe les commandes et régénère un lien", async
 
   const badFilter = await client.get("/admin?status=SUCCES%27%20OR%201%3D1");
   assert.equal(badFilter.status, 400);
+});
+
+test("valide manuellement une commande non payée et donne le lien", async () => {
+  const { client, calls } = await setup();
+  const unauthenticated = await client.post("/admin/commandes/PMA-260101-FGHIJ/valider").type("form").send({});
+  assert.equal(unauthenticated.status, 401);
+  assert.equal(calls.validated, null);
+
+  const initial = await client.get("/admin");
+  await client.post("/admin/connexion").type("form").send({ _csrf: csrfFrom(initial), password: "admin-secret" });
+  const dashboard = await client.get("/admin");
+  assert.match(dashboard.text, /PMA-260101-FGHIJ\/valider/);
+  assert.match(dashboard.text, /Valider le paiement/);
+  const csrf = csrfFrom(dashboard);
+
+  const noCsrf = await client.post("/admin/commandes/PMA-260101-FGHIJ/valider").type("form").send({});
+  assert.equal(noCsrf.status, 403);
+  assert.equal(calls.validated, null);
+
+  const validated = await client.post("/admin/commandes/PMA-260101-FGHIJ/valider").type("form").send({ _csrf: csrf });
+  assert.equal(validated.status, 200);
+  assert.equal(calls.validated.reference, "PMA-260101-FGHIJ");
+  assert.match(calls.validated.token, /^[a-f0-9]{64}$/);
+  assert.ok(calls.validated.expiresAt.getTime() > Date.now());
+  assert.match(validated.text, new RegExp(`https://example\\.test/telecharger\\?t=${calls.validated.token}`));
+
+  const alreadyPaid = await client.post("/admin/commandes/PMA-260101-ABCDE/valider").type("form").send({ _csrf: csrf });
+  assert.equal(alreadyPaid.status, 404);
+  assert.match(alreadyPaid.text, /déjà payée/);
 });

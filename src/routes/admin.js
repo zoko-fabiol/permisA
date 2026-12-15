@@ -95,9 +95,10 @@ function renderOrders(request, response, repository, filters, notice = "", downl
   ]).then(([orders, summary]) => {
     const rows = orders.map(order => {
       const reference = escapeHtml(order.reference);
-      const resendForm = order.statut === "SUCCES"
-        ? `<form method="post" action="/admin/commandes/${encodeURIComponent(order.reference)}/renvoyer"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit">Régénérer le lien</button></form>`
-        : "—";
+      const action = order.statut === "SUCCES"
+        ? { chemin: "renvoyer", libelle: "Régénérer le lien" }
+        : { chemin: "valider", libelle: "Valider le paiement" };
+      const resendForm = `<form method="post" action="/admin/commandes/${encodeURIComponent(order.reference)}/${action.chemin}"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit">${action.libelle}</button></form>`;
       return `<tr><td>${reference}</td><td>${escapeHtml(formatDate(order.cree_le))}</td><td>${escapeHtml(order.nom)}</td><td>${escapeHtml(order.telephone)}</td><td>${escapeHtml(order.operateur)}</td><td>${escapeHtml(order.montant)} ${escapeHtml(order.devise)}</td><td>${escapeHtml(STATUS_LABELS[order.statut] || order.statut)}</td><td>${escapeHtml(order.nb_telechargements)}</td><td>${resendForm}</td></tr>`;
     }).join("");
     const options = `<option value="">Tous les statuts</option>${STATUSES.map(value => selectedOption(value, filters.status)).join("")}`;
@@ -219,6 +220,32 @@ export function createAdminRouter({ config, repository, sessionStore }) {
       const url = new URL("/telecharger", config.siteUrl);
       url.searchParams.set("t", token);
       return await renderOrders(request, response, repository, filters, "Le lien de téléchargement a été régénéré.", url.toString());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Paiement reçu hors SasPay (ou essai) : la commande passe en SUCCES et un
+  // lien de téléchargement est créé. La page du client, si elle attend encore,
+  // affiche alors le téléchargement.
+  router.post("/commandes/:reference/valider", async (request, response, next) => {
+    if (request.session.adminAuthenticated !== true) return response.status(401).type("text").send("Authentification requise.");
+    if (!validCsrf(request)) return response.status(403).type("text").send("Requête invalide. Rechargez la page.");
+    if (!/^PMA-[A-Z0-9-]{8,20}$/.test(request.params.reference)) {
+      return response.status(400).type("text").send("Référence invalide.");
+    }
+    try {
+      const token = randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+      const validated = await repository.validateManually(request.params.reference, token, expiresAt);
+      const filters = { status: "", from: "", to: "", search: "" };
+      if (!validated) {
+        response.status(404);
+        return await renderOrders(request, response, repository, filters, "Commande introuvable ou déjà payée.");
+      }
+      const url = new URL("/telecharger", config.siteUrl);
+      url.searchParams.set("t", token);
+      return await renderOrders(request, response, repository, filters, "Paiement validé manuellement.", url.toString());
     } catch (error) {
       next(error);
     }

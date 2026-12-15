@@ -144,6 +144,21 @@ export function createCommandRepository(pool) {
       return result.affectedRows === 1;
     },
 
+    // Validation par l'administrateur (paiement reçu hors SasPay, ou essai).
+    async validateManually(reference, token, expiresAt) {
+      const [result] = await pool.execute(
+        `UPDATE commandes
+            SET statut = 'SUCCES',
+                jeton_telechargement = ?,
+                jeton_expire_le = ?,
+                nb_telechargements = 0
+          WHERE reference = ?
+            AND statut IN ('EN_ATTENTE', 'ECHEC', 'EXPIRE')`,
+        [token, expiresAt, reference]
+      );
+      return result.affectedRows === 1;
+    },
+
     async saveSasPayPayment(reference, requestId, transactionId, checkoutUrl) {
       const [result] = await pool.execute(
         `UPDATE commandes
