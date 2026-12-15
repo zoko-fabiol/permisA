@@ -169,7 +169,7 @@
           <span class="indicatif">+237</span>
           <input id="telephone" name="telephone" inputmode="numeric" autocomplete="tel-national" placeholder="6XX XX XX XX" maxlength="12" required>
         </div>
-        <p class="aide" data-aide-tel>Le numéro Mobile Money qui servira à payer.</p>
+        <p class="aide" data-aide-tel>Le numéro Mobile Money qui servira à payer. <b>Il sera aussi le mot de passe pour ouvrir votre PDF.</b></p>
         <p class="erreur" data-erreur="telephone"></p>
 
         <label class="case"><input type="checkbox" id="accord" required> J’ai compris qu’il s’agit d’un fichier PDF à télécharger.</label>
@@ -186,6 +186,7 @@
     <div class="conteneur etroit">
       <h2>Questions fréquentes</h2>
       <details><summary>Comment je reçois le livre ?</summary><p>Dès que le paiement est confirmé, un bouton de téléchargement apparaît sur cette page. Gardez votre référence de commande et contactez-nous sur WhatsApp en cas de problème.</p></details>
+      <details><summary>Quel est le mot de passe du PDF ?</summary><p>C’est le numéro Mobile Money utilisé pour payer : les 9 chiffres, sans +237 ni espaces (par exemple 699123456). Le PDF est protégé à votre nom avec ce numéro.</p></details>
       <details><summary>Avec quoi j’ouvre le PDF ?</summary><p>Avec n’importe quel téléphone. Pour la correction automatique des QCM, installez l’application gratuite Adobe Acrobat Reader (Play Store ou App Store).</p></details>
       <details><summary>J’ai été débité mais je n’ai rien reçu.</summary><p>Écrivez-nous sur WhatsApp avec votre référence de commande (elle commence par PMA-). Nous vérifions et vous renvoyons le lien.</p></details>
       <details><summary>Le livre remplace-t-il l’auto-école ?</summary><p>Non. Il vous aide à réviser le code et à mieux comprendre les règles. La formation pratique avec un moniteur reste indispensable.</p></details>
@@ -225,6 +226,11 @@
       <h3>Paiement confirmé</h3>
       <p>Merci <b data-nom-affiche></b> ! Votre livre est prêt.</p>
       <a class="btn btn-grand btn-plein" data-lien-telechargement href="#" download hidden>Télécharger le livre (PDF)</a>
+      <div class="mdp-pdf" role="note">
+        <span>🔒 Mot de passe pour ouvrir le PDF</span>
+        <b data-mdp-valeur>votre numéro de téléphone</b>
+        <small>C’est le numéro Mobile Money saisi à l’achat : 9 chiffres, sans +237 ni espaces. Notez-le.</small>
+      </div>
       <p class="petit" data-aide-livraison hidden>Le paiement est confirmé, mais le fichier doit encore être livré. Contactez le vendeur avec votre référence.</p>
       <p class="ref">Référence : <b data-ref>—</b></p>
       <p class="petit">Gardez cette référence en cas de besoin.</p>

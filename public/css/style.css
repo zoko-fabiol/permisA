@@ -184,6 +184,11 @@ details p { margin: 0 0 1rem; color: var(--gris); }
 .modale h3 { font-size: 1.35rem; outline: none; }
 .petit { font-size: .88rem; color: var(--gris); }
 .ref { font-size: .85rem; color: var(--gris); margin: .8rem 0 .4rem; }
+.mdp-pdf { display: grid; gap: .3rem; margin: 1rem 0 .4rem; padding: .9rem 1rem; border: 2px dashed var(--teal); border-radius: var(--rayon); background: var(--teal-clair); }
+.mdp-pdf span { font-size: .88rem; font-weight: 700; color: var(--nuit-2); }
+.mdp-pdf b { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.7rem; letter-spacing: .08em; color: var(--encre); }
+.mdp-pdf b.generique { font-family: inherit; font-size: 1.1rem; letter-spacing: 0; }
+.mdp-pdf small { font-size: .8rem; color: var(--gris); }
 .ref b { color: var(--encre); font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .03em; }
 .compteur { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.4rem; color: var(--teal); margin: .4rem 0; }
 .telephone-anim { width: 64px; height: 100px; border: 4px solid var(--encre); border-radius: 14px; margin: 0 auto 1rem; position: relative; }

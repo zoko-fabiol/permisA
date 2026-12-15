@@ -131,7 +131,7 @@
         window.location.assign(res.checkout_url);
         return;
       }
-      afficherResultat(res, donnees.nom);
+      afficherResultat(res, donnees.nom, donnees.telephone);
     } catch (e) {
       clearInterval(minuteur);
       if (e.reference) { referenceCourante = e.reference; majReference(e.reference); memoriserEnCours(e.reference); }
@@ -158,9 +158,15 @@
     }
   }
 
-  function afficherResultat(res, nom) {
+  function afficherResultat(res, nom, telephone) {
       if (res.statut === "SUCCES") {
         $("[data-nom-affiche]").textContent = nom ? nom.split(" ")[0] : "";
+        // Mot de passe du PDF = numéro saisi (9 chiffres). Inconnu au retour
+        // d'une vérification (page rechargée) : texte générique.
+        const mdp = $("[data-mdp-valeur]");
+        const numero = /^6\d{8}$/.test(telephone || "") ? telephone : "";
+        mdp.textContent = numero || "votre numéro de téléphone";
+        mdp.classList.toggle("generique", !numero);
         const lien = $("[data-lien-telechargement]");
         const aideLivraison = $("[data-aide-livraison]");
         if (res.lienTelechargement) {
@@ -274,7 +280,7 @@
     const a = JSON.parse(localStorage.getItem("pma_achat") || "null");
     if (a && a.lien && !Paiement.estDemo()) {
       const bar = document.createElement("div"); bar.className = "rappel-achat";
-      bar.innerHTML = 'Vous avez déjà acheté ce livre (réf. <b></b>). <a href="">Le télécharger</a>';
+      bar.innerHTML = 'Vous avez déjà acheté ce livre (réf. <b></b>). <a href="">Le télécharger</a> · Mot de passe du PDF : votre numéro de téléphone.';
       $("b", bar).textContent = a.reference; $("a", bar).href = a.lien;
       document.body.prepend(bar);
     }

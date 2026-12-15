@@ -51,7 +51,7 @@ Bouton « Valider le paiement » dans `/admin` sur toute commande EN_ATTENTE, EC
 Historique (15 déc.) : un bouton « Simuler le paiement » sur la page d'achat a existé (d'abord réservé à l'admin connecté, puis public via `SIMULATION_PAIEMENT`), puis a été **entièrement retiré** à la demande de l'utilisateur (route `/api/paiement/simuler`, champ `simulation` de `/api/config`, variable). Ne pas le recréer sans demande explicite. Pour un essai sans argent : passer la commande, puis « Valider le paiement » dans `/admin`.
 
 ## Mot de passe du PDF
-Le PDF livré est chiffré avec le numéro de téléphone saisi à l'achat (9 chiffres, sans 237 ni espaces), `src/services/livraison.js` (`userPassword: telephone`). Le site ne l'indique pas encore au client (proposé à l'utilisateur le 15 déc., pas encore décidé).
+Le PDF livré est chiffré avec le numéro de téléphone saisi à l'achat (9 chiffres, sans 237 ni espaces), `src/services/livraison.js` (`userPassword: telephone`). Affiché au client depuis le 15 déc. : encadré sur l'écran « Paiement confirmé » (numéro réel si connu, sinon « votre numéro de téléphone » après rechargement), aide sous le champ téléphone, bandeau « déjà acheté », question de la FAQ. Le numéro n'est pas gardé dans localStorage.
 
 ## Bug : connexion admin en 500 sur Netlify (15 déc.)
 Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est survenue. », même avec un mauvais jeton. Deux causes liées à serverless-http (`netlify/functions/api.mjs`) :

@@ -15,3 +15,4 @@ tags: [journal]
 - **15 déc.** : bug corrigé, la connexion admin répondait 500 sur Netlify (IP vide + corps de formulaire en Buffer derrière serverless-http) ([[paiement-saspay]]).
 - **15 déc.** : « Simuler le paiement » rendu public (sans admin) à la demande de l'utilisateur, coupé par `SIMULATION_PAIEMENT=non` ([[paiement-saspay]]).
 - **15 déc.** : bouton « Simuler le paiement » entièrement retiré à la demande de l'utilisateur ; reste « Valider le paiement » dans l'admin ([[paiement-saspay]]).
+- **15 déc.** : mot de passe du PDF (numéro de téléphone) affiché sur le site : confirmation, formulaire, bandeau, FAQ ([[paiement-saspay]]).
