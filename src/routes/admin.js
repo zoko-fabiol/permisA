@@ -17,6 +17,7 @@ const STATUS_LABELS = {
   EXPIRE: "Expiré"
 };
 const SESSION_COOKIE = "flashbb.sid";
+const REFERENCE = /^PMA-[A-Z0-9-]{8,20}$/;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -206,7 +207,7 @@ export function createAdminRouter({ config, repository, sessionStore }) {
   router.post("/commandes/:reference/renvoyer", async (request, response, next) => {
     if (request.session.adminAuthenticated !== true) return response.status(401).type("text").send("Authentification requise.");
     if (!validCsrf(request)) return response.status(403).type("text").send("Requête invalide. Rechargez la page.");
-    if (!/^PMA-[A-Z0-9-]{8,20}$/.test(request.params.reference)) {
+    if (!REFERENCE.test(request.params.reference)) {
       return response.status(400).type("text").send("Référence invalide.");
     }
     try {
@@ -226,26 +227,56 @@ export function createAdminRouter({ config, repository, sessionStore }) {
   });
 
   // Paiement reçu hors SasPay (ou essai) : la commande passe en SUCCES et un
-  // lien de téléchargement est créé. La page du client, si elle attend encore,
-  // affiche alors le téléchargement.
+  // lien de téléchargement est créé. Renvoie le lien, ou null si la commande
+  // est introuvable ou déjà payée.
+  async function validerCommande(reference) {
+    const token = randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    if (!await repository.validateManually(reference, token, expiresAt)) return null;
+    const url = new URL("/telecharger", config.siteUrl);
+    url.searchParams.set("t", token);
+    return url.toString();
+  }
+
   router.post("/commandes/:reference/valider", async (request, response, next) => {
     if (request.session.adminAuthenticated !== true) return response.status(401).type("text").send("Authentification requise.");
     if (!validCsrf(request)) return response.status(403).type("text").send("Requête invalide. Rechargez la page.");
-    if (!/^PMA-[A-Z0-9-]{8,20}$/.test(request.params.reference)) {
+    if (!REFERENCE.test(request.params.reference)) {
       return response.status(400).type("text").send("Référence invalide.");
     }
     try {
-      const token = randomBytes(32).toString("hex");
-      const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
-      const validated = await repository.validateManually(request.params.reference, token, expiresAt);
+      const lien = await validerCommande(request.params.reference);
       const filters = { status: "", from: "", to: "", search: "" };
-      if (!validated) {
+      if (!lien) {
         response.status(404);
         return await renderOrders(request, response, repository, filters, "Commande introuvable ou déjà payée.");
       }
-      const url = new URL("/telecharger", config.siteUrl);
-      url.searchParams.set("t", token);
-      return await renderOrders(request, response, repository, filters, "Paiement validé manuellement.", url.toString());
+      return await renderOrders(request, response, repository, filters, "Paiement validé manuellement.", lien);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Simulation depuis la page d'achat : la page demande d'abord si un
+  // administrateur est connecté dans ce navigateur (jeton CSRF en retour),
+  // puis valide la commande en cours. Les clients reçoivent 401 et ne voient
+  // jamais le bouton.
+  router.get("/essai", (request, response) => {
+    response.set("Cache-Control", "no-store");
+    if (request.session.adminAuthenticated !== true) return response.status(401).json({ admin: false });
+    return response.json({ admin: true, csrf: csrfToken(request) });
+  });
+
+  router.post("/commandes/:reference/simuler", async (request, response, next) => {
+    response.set("Cache-Control", "no-store");
+    if (request.session.adminAuthenticated !== true) return response.status(401).json({ message: "Connexion administrateur requise." });
+    if (!validCsrf(request)) return response.status(403).json({ message: "Session administrateur expirée. Rechargez la page." });
+    const reference = request.params.reference;
+    if (!REFERENCE.test(reference)) return response.status(400).json({ message: "Référence invalide." });
+    try {
+      const lien = await validerCommande(reference);
+      if (!lien) return response.status(404).json({ message: "Commande introuvable ou déjà payée." });
+      return response.json({ reference, statut: "SUCCES", lienTelechargement: lien });
     } catch (error) {
       next(error);
     }

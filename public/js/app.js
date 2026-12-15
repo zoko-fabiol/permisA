@@ -93,7 +93,37 @@
       el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
     }, 500);
   }
-  function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); }
+  function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); majSimulation(); }
+
+  /* ---------- Simulation du paiement (administrateur connecté seulement) ----------
+     Vérifiée une seule fois, au premier paiement : un client reçoit 401 et ne
+     voit jamais le bouton. */
+  let csrfAdmin, verificationAdmin = null;
+  function majSimulation() {
+    $$("[data-simuler]", modale).forEach(b => b.hidden = !csrfAdmin || !referenceCourante);
+    if (!referenceCourante || verificationAdmin) return;
+    verificationAdmin = fetch("/admin/essai", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { csrfAdmin = d && d.csrf ? d.csrf : null; if (csrfAdmin) majSimulation(); })
+      .catch(() => { csrfAdmin = null; });
+  }
+  $$("[data-simuler]", modale).forEach(b => b.addEventListener("click", async () => {
+    if (!csrfAdmin || !referenceCourante) return;
+    b.disabled = true;
+    try {
+      const r = await fetch("/admin/commandes/" + encodeURIComponent(referenceCourante) + "/simuler", {
+        method: "POST", credentials: "same-origin", headers: { "x-csrf-token": csrfAdmin, Accept: "application/json" }
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "Simulation impossible.");
+      clearInterval(minuteur);
+      afficherResultat(d, derniereCommande ? derniereCommande.nom : "");
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      b.disabled = false;
+    }
+  }));
   /* Instructions renvoyées par SasPay (paiement « push ») : texte seulement, jamais de HTML. */
   function majInstructions(liste) {
     const boite = $("[data-instructions]", modale);
