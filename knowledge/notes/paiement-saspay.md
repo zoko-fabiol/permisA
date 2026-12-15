@@ -40,6 +40,7 @@ Statuts `PENDING/SUCCESS/FAILED/CANCELLED` (CANCELLED « jamais atteint » actue
 
 ## Netlify : crédits épuisés (15 déc.)
 Le déploiement de c19961e (messages d'échec) est refusé : « Skipped due to account credit usage exceeded » (CLI : `JSONHTTPError: Forbidden`). En ligne : bc8598f (SoftPay, 1000 FCFA, nouvelle clé). Piège : le site est relié à GitHub, donc chaque `git push` sur main lance un build en plus de `npm run netlify:deploy` → deux déploiements comptés. Choisir l'un ou l'autre (push seul suffit). Vérifier l'état : `npx netlify api listSiteDeploys`.
+Résolu le 15 déc. : variables complétées par l'utilisateur, commit vide 36638af poussé → build GitHub en ligne (`/healthz` 200, `/api/config` 200, `public/js/app.js` servi identique au dépôt). La CLI de ce poste est connectée à un autre compte Netlify que celui du site (`listSiteDeploys` → Not Found) : déployer par `git push`, vérifier par HTTP.
 
 ## Incident du 14 déc. : « Paiement non abouti »
 SasPay répond 401 « Clé API invalide » à toute requête : la clé live de Netlify (`SASPAY_CLE_SECRETE`) et celle du `.env` local de CSW-Arcade (différentes) sont toutes deux refusées. Diagnostic : `npx netlify logs --source functions --function api --since 2h`. Le code n'est pas en cause (mêmes 401 avant et après le passage en page hébergée).
