@@ -51,7 +51,8 @@ test("connexion admin via l'adaptateur Netlify : formulaire base64 décodé", as
   };
   const repository = {
     async listOrders() { return []; },
-    async getSalesSummary() { return { ventes: 0, total_fcfa: 0 }; }
+    async getSalesSummary() { return { ventes: 0, total_fcfa: 0 }; },
+    async validateManually(reference) { return reference === "PMA-261215-04Q4N"; }
   };
   const app = createApp({ config, commandes: {}, repository, sessionStore: new MemorySessionStore(), serveStatic: false });
   const handle = serverless(app);
@@ -69,6 +70,24 @@ test("connexion admin via l'adaptateur Netlify : formulaire base64 décodé", as
 
   const ok = await handle(event("POST", "/admin/connexion", { cookie, form: { _csrf: csrf, password: "admin-secret" } }), {});
   assert.equal(ok.statusCode, 303);
+  const adminCookie = cookieFrom(ok);
+  assert.match(adminCookie, /^flashbb\.sid=/);
+
+  // Parcours de la page d'achat : la session admin est reconnue, puis la commande simulée.
+  const essai = await handle(event("GET", "/admin/essai", { cookie: adminCookie }), {});
+  assert.equal(essai.statusCode, 200);
+  const { admin, csrf: csrfAdmin } = JSON.parse(essai.body);
+  assert.equal(admin, true);
+
+  const simulated = await handle({
+    ...event("POST", "/admin/commandes/PMA-261215-04Q4N/simuler", { cookie: adminCookie }),
+    headers: { ...event("POST", "/").headers, cookie: adminCookie, "x-csrf-token": csrfAdmin, accept: "application/json" }
+  }, {});
+  assert.equal(simulated.statusCode, 200, simulated.body);
+  assert.equal(JSON.parse(simulated.body).statut, "SUCCES");
+
+  const visitor = await handle(event("GET", "/admin/essai"), {});
+  assert.equal(visitor.statusCode, 401);
 });
 
 test("l'IP du client vient de l'en-tête Netlify, pas d'un x-forwarded-for fourni par le client", () => {
