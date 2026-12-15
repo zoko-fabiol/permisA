@@ -66,5 +66,4 @@ window.CONFIG_READY = fetch("/api/config", { headers: { "Accept": "application/j
     window.CONFIG.paiement.mode = serverConfig.mode;
     window.CONFIG.paiement.methode = serverConfig.methode === "checkout" ? "checkout" : "softpay";
     if (typeof serverConfig.whatsapp === "string") window.CONFIG.vendeur.whatsapp = serverConfig.whatsapp;
-    window.CONFIG.paiement.simulation = serverConfig.simulation === true;
   });

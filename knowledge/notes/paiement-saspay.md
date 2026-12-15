@@ -48,7 +48,10 @@ Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (so
 
 ## Validation manuelle (admin, 15 déc.)
 Bouton « Valider le paiement » dans `/admin` sur toute commande EN_ATTENTE, ECHEC ou EXPIRE (route `POST /admin/commandes/:ref/valider`, session admin + CSRF, `repository.validateManually`). Passe la commande en SUCCES avec un lien 72 h affiché à l'admin ; la page client encore en attente affiche le téléchargement d'elle-même. Usage : essais sans argent sur le compte, paiements reçus hors SasPay (WhatsApp). Volontairement pas de bouton public : il donnerait le PDF gratuitement. Ces ventes comptent dans le total admin (Firestore : champ `valide_manuellement: true`).
-Bouton « Simuler le paiement » sur la page d'achat, dans la fenêtre (attente et échec), visible de TOUS dès qu'une référence existe. Décision de l'utilisateur (15 déc.) : pas de connexion admin requise (la version réservée à l'admin a été retirée, trop contraignante). Contrôlé par `SIMULATION_PAIEMENT` (actif si vide, `non` le coupe), exposé par `/api/config` (`simulation`), route `POST /api/paiement/simuler` `{reference}` → `commandes.simuler` → `repository.validateManually`. **Tant qu'il est actif, n'importe qui obtient le PDF sans payer : mettre `SIMULATION_PAIEMENT=non` sur Netlify avant d'ouvrir la vente.**
+Historique (15 déc.) : un bouton « Simuler le paiement » sur la page d'achat a existé (d'abord réservé à l'admin connecté, puis public via `SIMULATION_PAIEMENT`), puis a été **entièrement retiré** à la demande de l'utilisateur (route `/api/paiement/simuler`, champ `simulation` de `/api/config`, variable). Ne pas le recréer sans demande explicite. Pour un essai sans argent : passer la commande, puis « Valider le paiement » dans `/admin`.
+
+## Mot de passe du PDF
+Le PDF livré est chiffré avec le numéro de téléphone saisi à l'achat (9 chiffres, sans 237 ni espaces), `src/services/livraison.js` (`userPassword: telephone`). Le site ne l'indique pas encore au client (proposé à l'utilisateur le 15 déc., pas encore décidé).
 
 ## Bug : connexion admin en 500 sur Netlify (15 déc.)
 Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est survenue. », même avec un mauvais jeton. Deux causes liées à serverless-http (`netlify/functions/api.mjs`) :
@@ -57,6 +60,5 @@ Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est 
 Test de non-régression : `src/routes/admin-netlify.test.js` rejoue les événements Netlify (formulaire en base64).
 
 ## Reste à faire (hors code)
-- **Avant d'ouvrir la vente : `SIMULATION_PAIEMENT=non` sur Netlify, puis redéployer.**
 - Parcours sandbox réel MTN + Orange avec une clé `sk_test_` (voir `DEPLOIEMENT.md` §3).
 - Passage en live : nouvelle clé live (l'ancienne a été exposée, à révoquer), `SASPAY_URL_BASE=https://api.saspay.me/api/v1`.

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { saspayDefaultUrl, saspayMethod, simulationActive } from "./saspay-config.js";
+import { saspayDefaultUrl, saspayMethod } from "./saspay-config.js";
 
 function required(env, key) {
   const value = env[key]?.trim();
@@ -93,7 +93,6 @@ export function loadNetlifyConfig(env = process.env) {
     adminPasswordHash,
     sessionSecret,
     sellerWhatsApp,
-    simulation: simulationActive(env),
     firebase: Object.freeze({ projectId, serviceAccount }),
     saspay: Object.freeze({
       baseUrl: `${apiUrl.origin}${apiUrl.pathname}`.replace(/\/$/, ""),

@@ -93,32 +93,7 @@
       el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
     }, 500);
   }
-  function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); majSimulation(); }
-
-  /* ---------- Simulation du paiement (essais) ----------
-     Bouton visible dès qu'une commande existe, si le serveur l'autorise
-     (variable SIMULATION_PAIEMENT différente de « non »). */
-  function majSimulation() {
-    $$("[data-simuler]", modale).forEach(b => b.hidden = !C.paiement.simulation || !referenceCourante);
-  }
-  $$("[data-simuler]", modale).forEach(b => b.addEventListener("click", async () => {
-    if (!C.paiement.simulation || !referenceCourante) return;
-    b.disabled = true;
-    try {
-      const r = await fetch("/api/paiement/simuler", {
-        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ reference: referenceCourante })
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || "Simulation impossible.");
-      clearInterval(minuteur);
-      afficherResultat(d, derniereCommande ? derniereCommande.nom : "");
-    } catch (e) {
-      toast(e.message);
-    } finally {
-      b.disabled = false;
-    }
-  }));
+  function majReference(ref) { $$("[data-ref]", modale).forEach(e => e.textContent = ref || "—"); }
   /* Instructions renvoyées par SasPay (paiement « push ») : texte seulement, jamais de HTML. */
   function majInstructions(liste) {
     const boite = $("[data-instructions]", modale);

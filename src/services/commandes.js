@@ -154,16 +154,6 @@ export function createCommandesService(repository, config, clock = () => Date.no
       return order;
     },
 
-    // Bouton « Simuler le paiement » : la commande passe en SUCCES avec un
-    // lien de téléchargement, sans SasPay. Renvoie la commande, ou null si elle
-    // est introuvable ou déjà payée.
-    async simuler(reference) {
-      const token = randomBytes(32).toString("hex");
-      const expiresAt = new Date(clock() + TOKEN_LIFETIME_MS);
-      if (!await repository.validateManually(reference, token, expiresAt)) return null;
-      return repository.findByReference(reference);
-    },
-
     // Refus de SasPay avant tout envoi au téléphone : la commande est close.
     async marquerEchec(reference, motif) {
       return repository.completeSasPayPayment(reference, "ECHEC", null, null, motif);

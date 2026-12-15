@@ -1,5 +1,5 @@
 import path from "node:path";
-import { saspayDefaultUrl, saspayMethod, simulationActive } from "./saspay-config.js";
+import { saspayDefaultUrl, saspayMethod } from "./saspay-config.js";
 
 const REQUIRED_ALWAYS = [
   "NODE_ENV",
@@ -95,8 +95,7 @@ export function loadConfig(env = process.env) {
     tempDirectory,
     adminPasswordHash,
     sessionSecret,
-    sellerWhatsApp: whatsapp,
-    simulation: simulationActive(env)
+    sellerWhatsApp: whatsapp
   };
 
   if (paymentMode === "saspay") {
