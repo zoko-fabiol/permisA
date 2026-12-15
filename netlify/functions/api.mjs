@@ -33,6 +33,18 @@ async function createHandler() {
   return serverless(app, { binary: ["application/pdf"] });
 }
 
+// IP du client : Netlify la donne dans x-nf-client-connection-ip (sinon la
+// première entrée de x-forwarded-for). Sans elle, request.ip reste vide derrière
+// serverless-http : express-rate-limit plante (connexion admin en 500) et les
+// limites par IP du paiement partagent une même clé pour tous les visiteurs.
+function clientIp(event) {
+  const headers = event.headers || {};
+  const direct = String(headers["x-nf-client-connection-ip"] || "").trim();
+  if (direct) return direct;
+  const forwarded = String(headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || "0.0.0.0";
+}
+
 export function normalizedEvent(event) {
   const rawUrl = new URL(event.rawUrl || `https://netlify.local${event.path || "/"}`);
   const incomingPath = event.path || rawUrl.pathname;
@@ -41,8 +53,21 @@ export function normalizedEvent(event) {
     ? incomingPath.slice(functionPrefix.length) || "/"
     : incomingPath;
   rawUrl.pathname = appPath;
+  const ip = clientIp(event);
+  // L'adresse devient celle de la connexion ; x-forwarded-for est retiré pour
+  // que « trust proxy » ne la remplace pas par une valeur fournie par le client.
+  const headers = { ...event.headers };
+  delete headers["x-forwarded-for"];
+  const multiValueHeaders = event.multiValueHeaders ? { ...event.multiValueHeaders } : event.multiValueHeaders;
+  if (multiValueHeaders) delete multiValueHeaders["x-forwarded-for"];
   return {
     ...event,
+    headers,
+    multiValueHeaders,
+    requestContext: {
+      ...event.requestContext,
+      identity: { ...event.requestContext?.identity, sourceIp: ip }
+    },
     path: appPath,
     rawUrl: rawUrl.toString()
   };

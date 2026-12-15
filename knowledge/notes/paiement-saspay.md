@@ -50,6 +50,12 @@ Résolu : nouvelle clé live fournie par l'utilisateur, acceptée par SasPay (so
 Bouton « Valider le paiement » dans `/admin` sur toute commande EN_ATTENTE, ECHEC ou EXPIRE (route `POST /admin/commandes/:ref/valider`, session admin + CSRF, `repository.validateManually`). Passe la commande en SUCCES avec un lien 72 h affiché à l'admin ; la page client encore en attente affiche le téléchargement d'elle-même. Usage : essais sans argent sur le compte, paiements reçus hors SasPay (WhatsApp). Volontairement pas de bouton public : il donnerait le PDF gratuitement. Ces ventes comptent dans le total admin (Firestore : champ `valide_manuellement: true`).
 Aussi sur la page d'achat : bouton « Simuler le paiement (admin) » dans la fenêtre (attente et échec), visible seulement si l'admin est connecté dans le même navigateur. Au premier paiement, la page appelle `GET /admin/essai` (401 pour un client, sinon jeton CSRF), puis `POST /admin/commandes/:ref/simuler` avec l'en-tête `x-csrf-token`. Vérification faite une seule fois et seulement au paiement, pour ne pas ajouter un appel de fonction Netlify à chaque visite.
 
+## Bug : connexion admin en 500 sur Netlify (15 déc.)
+Toute requête POST sur `/admin/connexion` répondait « Une erreur interne est survenue. », même avec un mauvais jeton. Deux causes liées à serverless-http (`netlify/functions/api.mjs`) :
+1. `request.ip` vide (l'événement Netlify n'a pas `requestContext.identity.sourceIp`) → express-rate-limit plante (`ERR_ERL_UNDEFINED_IP_ADDRESS`). Effet de bord : les limites par IP du paiement (Firestore) partageaient une même clé pour tous les visiteurs. Corrigé dans `normalizedEvent` : IP prise dans `x-nf-client-connection-ip` (sinon première entrée de `x-forwarded-for`), placée en `sourceIp`, et `x-forwarded-for` retiré.
+2. Le corps du formulaire arrive en Buffer, ignoré par `express.urlencoded` → jeton CSRF jamais lu. Corrigé dans le routeur admin (décodage du Buffer, 10 Ko max), comme `parseServerlessPaymentJson` pour le JSON.
+Test de non-régression : `src/routes/admin-netlify.test.js` rejoue les événements Netlify (formulaire en base64).
+
 ## Reste à faire (hors code)
 - Parcours sandbox réel MTN + Orange avec une clé `sk_test_` (voir `DEPLOIEMENT.md` §3).
 - Passage en live : nouvelle clé live (l'ancienne a été exposée, à révoquer), `SASPAY_URL_BASE=https://api.saspay.me/api/v1`.

@@ -137,6 +137,14 @@ export function createAdminRouter({ config, repository, sessionStore }) {
       maxAge: 8 * 60 * 60 * 1000
     }
   }));
+  // Sur Netlify, serverless-http remet le corps sous forme de Buffer, que
+  // express.urlencoded ignore : on le décode ici (même limite de 10 Ko).
+  router.use((request, response, next) => {
+    if (!Buffer.isBuffer(request.body) || !request.is("application/x-www-form-urlencoded")) return next();
+    if (request.body.length > 10 * 1024) return response.status(413).type("text").send("Requête trop volumineuse.");
+    request.body = Object.fromEntries(new URLSearchParams(request.body.toString("utf8")));
+    return next();
+  });
   router.use(express.urlencoded({ extended: false, limit: "10kb" }));
   router.use((request, response, next) => {
     response.set("X-Content-Type-Options", "nosniff");

@@ -12,3 +12,4 @@ tags: [journal]
 - **15 déc.** : variables Netlify complétées, redéploiement par push d'un commit vide (36638af) ; site en ligne vérifié par HTTP, messages d'échec (c19961e) désormais servis ([[paiement-saspay]]).
 - **15 déc.** : bouton admin « Valider le paiement » pour valider une commande sans SasPay (essais, paiements WhatsApp) ([[paiement-saspay]]).
 - **15 déc.** : bouton « Simuler le paiement (admin) » sur la page d'achat, visible seulement pour l'admin connecté ([[paiement-saspay]]).
+- **15 déc.** : bug corrigé, la connexion admin répondait 500 sur Netlify (IP vide + corps de formulaire en Buffer derrière serverless-http) ([[paiement-saspay]]).
